@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embedded AI Mobile Robot</title>
+<meta name="claude:search" content="An interactive, slide-by-slide presentation website for an ESP32-WROOM embedded AI robot built for a university computer architecture course. A 3D robot on the right follows the mouse with its head and giggles when clicked, while each component slide has a rotatable 3D model with highlighted pins and an explanation of why each GPIO was chosen. Dark glassy iOS-style design with animated slide transitions, like a keynote deck in the browser.">
+<style>@font-face{font-family:Inter;font-weight:400;font-style:normal;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}@font-face{font-family:Inter;font-weight:500;font-style:normal;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format('woff2')}@font-face{font-family:Inter;font-weight:600;font-style:normal;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format('woff2')}@font-face{font-family:Inter;font-weight:700;font-style:normal;font-display:swap;src:url(fonts/inter-latin-700-normal.woff2) format('woff2')}@font-face{font-family:Inter;font-weight:800;font-style:normal;font-display:swap;src:url(fonts/inter-latin-800-normal.woff2) format('woff2')}</style>
+<style>
+/* iOS premium dark · mint lights + orange hubs from the robot itself */
+:root{color-scheme:dark;--bg:#04060b;--ink:#f5f7fb;--mut:rgba(228,236,255,.64);--dim:rgba(228,236,255,.42);--glass:rgba(255,255,255,.055);--glass2:rgba(255,255,255,.085);--line:rgba(255,255,255,.1);--mint:#5ef2c4;--orange:#ff9f43;--blue:#0a84ff;--sky:#64d2ff;--purple:#bf5af2;--red:#ff453a;--grey:#98989d;--e:cubic-bezier(.22,1,.36,1);--font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",Inter,system-ui,sans-serif;--mono:"SF Mono","JetBrains Mono",ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font);overflow:hidden;-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
+h1,h2,h3,p{margin:0}
+h1,h2{line-height:1.04;letter-spacing:-.035em;font-weight:700}
+b,strong{font-weight:600}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+.glass{background:rgba(22,26,38,.62);border:1px solid var(--line);border-radius:26px;box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 30px 60px -30px rgba(0,0,0,.6)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.bg{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+@property --oc{syntax:'<color>';inherits:false;initial-value:#0a84ff}
+.bg i{position:absolute;width:70vmax;height:70vmax;border-radius:50%;background:radial-gradient(circle,var(--oc) 0%,transparent 62%)!important;opacity:.42;transition:--oc 1.8s var(--e),transform 2.2s var(--e)}
+.bg i:nth-child(1){left:-24vmax;top:-28vmax;--oc:#0a84ff}
+.bg i:nth-child(2){right:-26vmax;bottom:-32vmax;--oc:#5ef2c4}
+.bg i:nth-child(3){left:30vw;top:40vh;width:40vmax;height:40vmax;--oc:#ff9f43;opacity:.18}
+.bg::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:56px 56px;-webkit-mask:radial-gradient(ellipse 70% 60% at 50% 45%,#000 30%,transparent 80%);mask:radial-gradient(ellipse 70% 60% at 50% 45%,#000 30%,transparent 80%)}
+@keyframes drift{to{transform:translate(8vw,6vh) scale(1.12)}}
+#bar{position:fixed;left:0;top:0;height:3px;width:100%;z-index:30;background:rgba(255,255,255,.06)}
+#bar span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--blue),var(--mint));box-shadow:0 0 18px var(--mint);transition:width .9s var(--e)}
+#brand{position:fixed;left:5vw;top:22px;z-index:20;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mut);font-weight:500}
+#brand i{width:9px;height:9px;border-radius:50%;background:var(--mint);box-shadow:0 0 12px var(--mint);animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+</style>
+<div class="bg" id="bg"><i></i><i></i><i></i></div>
+<div id="bar"><span></span></div>
+<div id="brand"><i></i>ECU · Computer Architecture · Embedded AI Robot</div>
+
+<style>
+#deck{position:fixed;inset:0;z-index:2}
+.slide{position:absolute;inset:0;padding:clamp(72px,11vh,118px) 5vw 118px;display:grid;align-content:safe center;gap:22px;overflow-y:auto;overflow-x:hidden;opacity:0;visibility:hidden;transform:translateX(90px) scale(.985);transition:opacity .7s var(--e),transform .9s var(--e),visibility 0s .9s;scrollbar-width:none}
+.slide::-webkit-scrollbar{display:none}
+.slide.past{transform:translateX(-90px) scale(.985)}
+.slide.on{opacity:1;visibility:visible;transform:none;transition:opacity .8s var(--e) .12s,transform 1s var(--e) .12s,visibility 0s}
+[data-a]{opacity:0;transform:translateY(26px);transition:opacity .7s var(--e),transform .9s var(--e)}
+.on [data-a]{opacity:1;transform:none;transition-delay:calc(.28s + var(--i,0)*.07s)}
+.hero{padding-right:46vw}
+.comp{grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);align-items:center;column-gap:clamp(20px,3vw,44px);padding-right:calc(17vw + 4vw)}
+.wide{padding-right:calc(17vw + 4vw)}
+.kick{display:inline-flex;align-items:center;gap:8px;width:max-content;padding:7px 14px 7px 10px;border-radius:99px;background:var(--glass2);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--mut)}
+.kick i{width:8px;height:8px;border-radius:50%;background:var(--c,var(--mint));box-shadow:0 0 10px var(--c,var(--mint))}
+h1{font-size:clamp(44px,6vw,86px);font-weight:800}
+h1 em{font-style:normal;background:linear-gradient(100deg,#fff 10%,var(--mint) 55%,var(--sky));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:clamp(30px,3.3vw,50px)}
+.lead{font-size:clamp(16px,1.35vw,20px);color:var(--mut);max-width:62ch;line-height:1.5}
+.col{display:grid;gap:16px;align-content:center}
+.mut{color:var(--mut)}
+.small{font-size:13px;color:var(--dim)}
+.g{display:inline-flex;align-items:center;gap:7px;font:600 13px/1 var(--mono);padding:6px 9px;border-radius:9px;background:color-mix(in srgb,var(--c,var(--mint)) 16%,transparent);color:color-mix(in srgb,var(--c,var(--mint)) 80%,#fff);border:1px solid color-mix(in srgb,var(--c,var(--mint)) 35%,transparent);white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:12.5px;font-weight:600;padding:6px 11px;border-radius:99px;background:var(--glass2);border:1px solid var(--line);color:var(--mut)}
+</style>
+
+
+<style>
+.pm{border-radius:24px;padding:4px 0 6px}
+.pm header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:12px 18px 8px}
+.pm header b{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+.pm header span{font:500 11.5px var(--mono);color:var(--dim);text-align:right}
+.pmr{display:grid;grid-template-columns:minmax(96px,.85fr) minmax(128px,auto) minmax(0,1.7fr);align-items:center;gap:12px;padding:8px 18px;border-top:1px solid rgba(255,255,255,.06);font-size:14px;transition:background .25s}
+.pmr>b{font-weight:600;color:var(--ink)}
+.pmr .to{display:inline-flex;align-items:center;gap:8px;font:600 14px var(--mono);color:color-mix(in srgb,var(--c) 75%,#fff);white-space:nowrap}
+.pmr .to i{position:relative;width:26px;height:2px;background:linear-gradient(90deg,transparent,var(--c))}
+.pmr .to i::after{content:"";position:absolute;right:-3px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+.pmr em{font-style:normal;font-size:13.5px;color:var(--mut);line-height:1.35}
+.pmr[data-pin]{cursor:default}
+.pmr:hover,.pmr.hot{background:color-mix(in srgb,var(--c) 12%,transparent)}
+.pmr.hot .to i::after{animation:pulse .8s ease-in-out infinite}
+.pmg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.pmg .pm header{padding-bottom:4px}
+@media(max-width:700px){.pmr{grid-template-columns:minmax(0,1fr) auto}.pmr em{grid-column:1/-1}.pmg{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main id="deck">
+
+<!-- 1 · TITLE -->
+<style>
+.meta{display:flex;flex-wrap:wrap;gap:12px}
+.meta div{padding:14px 18px;border-radius:20px}
+.meta small{display:block;font-size:12.5px;color:var(--dim);margin-bottom:2px}
+.meta b{font-size:16px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;max-width:720px}
+.stats div{padding:16px 18px;border-radius:22px}
+.stats b{display:block;font-size:clamp(24px,2.4vw,34px);letter-spacing:-.03em;line-height:1.1}
+.stats span{font-size:12.5px;color:var(--mut)}
+.hint{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:13.5px;color:var(--mut)}
+kbd{font:600 12px var(--mono);padding:4px 8px;border-radius:8px;background:var(--glass2);border:1px solid var(--line);color:var(--ink)}
+.cta{display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:99px;border:0;background:var(--ink);color:#05070c;font-weight:700;font-size:15px;box-shadow:0 10px 40px -10px rgba(94,242,196,.6);transition:transform .3s var(--e)}
+.cta:hover{transform:translateY(-2px) scale(1.02)}
+@media(max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="slide hero" id="title" data-title="Embedded AI Mobile Robot" data-dock="hero" data-c="#0a84ff,#5ef2c4">
+  <span class="kick" data-a><i></i>Computer Architecture project · 2026</span>
+  <h1 data-a>Embedded AI<br><em>Mobile Robot</em></h1>
+  <p class="lead" data-a>An ESP32-WROOM robot that measures distance, hears speech, shows a face on an OLED screen and moves its head and arms — with an offline AI brain running on a laptop.</p>
+  <div class="meta" data-a>
+    <div class="glass"><small>University</small><b>The Egyptian Chinese University (ECU)</b></div>
+    <div class="glass"><small>Under the supervision of</small><b>Dr. Noha Mohamed</b></div>
+  </div>
+  <div class="stats" data-a>
+    <div class="glass"><b>4</b><span>MG90S servos</span></div>
+    <div class="glass"><b>14</b><span>GPIOs in use</span></div>
+    <div class="glass"><b>3.3 V</b><span>GPIO logic</span></div>
+    <div class="glass"><b>Offline</b><span>AI on the laptop</span></div>
+  </div>
+  <div class="hint" data-a><button class="cta" id="startTour">Start the tour <span aria-hidden="true">→</span></button><span>Move the mouse — the robot watches you. Click it to tickle it. Use <kbd>←</kbd> <kbd>→</kbd> to navigate.</span></div>
+</section>
+
+<!-- TOUR -->
+<style>
+.tour{grid-template-columns:minmax(0,1.25fr) minmax(300px,.95fr);align-items:center;column-gap:20px;padding-right:calc(17vw + 4vw)}
+.tstage{height:min(72vh,660px)}
+.tbar{position:absolute;left:0;top:0;height:3px;width:0;background:var(--tc,var(--mint));box-shadow:0 0 12px var(--tc,var(--mint));z-index:3}
+.tpill{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:4px;padding:5px;border-radius:99px;background:rgba(20,22,30,.85);border:1px solid var(--line)}
+.tpill button{border:0;background:none;width:40px;height:40px;border-radius:99px;display:grid;place-items:center}
+.tpill button:hover{background:rgba(255,255,255,.1)}
+.tpill div{display:grid;justify-items:center;min-width:150px;line-height:1.2}
+.tpill small{font:600 11px var(--mono);color:var(--dim)}
+.tpill b{font-size:14px}
+.tpill svg,.tctl svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.tpanel{border-radius:28px;padding:20px;display:grid;gap:12px;align-content:start;max-height:min(72vh,660px);overflow-y:auto;scrollbar-width:thin}
+.thead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.thead b{display:flex;align-items:center;gap:9px;font-size:16px}
+.thead b i{width:10px;height:10px;border-radius:3px;background:var(--tc,var(--mint));box-shadow:0 0 10px var(--tc,var(--mint))}
+.tstep{font:600 12px var(--mono);color:var(--dim)}
+#ttitle{font-size:clamp(26px,2.4vw,36px)}
+.tsub{font-size:13px;font-weight:700;color:var(--tc,var(--mint))}
+.ttext{font-size:15px;color:var(--mut);line-height:1.55;min-height:4.7em}
+.ttext[dir=rtl]{font-size:16px;line-height:1.7}
+.tlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.tlist button{display:flex;gap:8px;align-items:center;min-height:38px;padding:7px 10px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.035);font-size:13px;font-weight:600;text-align:left;transition:background .3s,border-color .3s}
+.tlist button i{font:600 11px var(--mono);color:var(--dim);font-style:normal}
+.tlist button:hover{background:rgba(255,255,255,.08)}
+.tlist button[aria-current=true]{background:color-mix(in srgb,var(--tc,#5ef2c4) 26%,transparent);border-color:var(--tc,#5ef2c4)}
+.tctl{display:flex;align-items:center;gap:8px}
+.tctl button{min-width:44px;height:44px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.05);display:grid;place-items:center}
+.tctl .play{margin-left:auto;display:inline-flex;align-items:center;gap:8px;padding:0 22px;border:0;background:var(--tc,var(--mint));color:#05070c;font-weight:700;font-size:15px;box-shadow:0 10px 30px -10px var(--tc,var(--mint))}
+.tvoice{font-size:12px;color:var(--dim)}
+.tour .seg button{min-height:30px;padding:5px 10px}
+@media(max-width:1000px){.tour{grid-template-columns:minmax(0,1fr);padding-right:5vw}.tstage{height:min(52vh,420px)}}
+</style>
+<section class="slide tour" id="tour" data-title="Guided tour" data-dock="mini" data-model="robot" data-c="#0a84ff,#5ef2c4">
+  <div class="stage3d tstage" data-a>
+    <div class="tbar" id="tbar"></div>
+    <div class="tools"><span class="kick" style="--c:var(--tc)"><i></i>Inside the robot</span><div class="seg"><button data-act="spin" aria-pressed="true">Auto-rotate</button><button data-act="reset">Reset</button></div></div>
+    <div class="tpill"><button id="tprev2" aria-label="Previous part"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div><small id="tn2">01 / 12</small><b id="tt2">Inside the robot</b></div><button id="tnext2" aria-label="Next part"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+  </div>
+  <aside class="tpanel glass" data-a>
+    <div class="thead"><b><i></i>Guided tour</b><div class="seg" id="tlang"><button data-l="en" aria-pressed="true">EN</button><button data-l="ar" aria-pressed="false">AR</button></div></div>
+    <span class="tstep" id="tstep">01 / 12</span>
+    <h2 id="ttitle">Inside the robot</h2>
+    <span class="tsub" id="tsub">Full assembly</span>
+    <p class="ttext" id="ttext"></p>
+    <div class="tlist" id="tlist"></div>
+    <div class="tctl">
+      <button id="trestart" aria-label="Restart tour"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5"/></svg></button>
+      <button id="tprev" aria-label="Previous part"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button id="tnext" aria-label="Next part"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button class="play" id="tplay"><svg viewBox="0 0 24 24" id="tplayic"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg><span id="tplayt">Play tour</span></button>
+    </div>
+    <span class="tvoice" id="tvoice">Voice: Kokoro neural voice · recorded clips, works offline.</span>
+  </aside>
+</section>
+
+<!-- 2 · OVERVIEW -->
+<style>
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.trio div{padding:18px;border-radius:24px;display:grid;gap:6px;align-content:start}
+.trio b{font-size:18px}
+.trio span{font-size:14px;color:var(--mut);line-height:1.45}
+.trio i{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 22%,transparent);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);margin-bottom:4px}
+.trio i::after{content:"";width:12px;height:12px;border-radius:4px;background:var(--c);box-shadow:0 0 14px var(--c)}
+.flow{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:18px;border-radius:26px}
+.flow::before{content:"";position:absolute;left:8%;right:8%;top:42px;height:2px;background:linear-gradient(90deg,transparent,var(--line) 10%,var(--line) 90%,transparent)}
+.flow::after{content:"";position:absolute;top:38px;left:8%;width:10px;height:10px;border-radius:50%;background:var(--mint);box-shadow:0 0 18px 4px var(--mint);animation:run 4.5s var(--e) infinite}
+@keyframes run{0%{left:8%;opacity:0}8%{opacity:1}92%{opacity:1}100%{left:91%;opacity:0}}
+.flow div{position:relative;z-index:1;display:grid;justify-items:center;text-align:center;gap:8px;font-size:13px;color:var(--mut);line-height:1.35}
+.flow b{display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:#0d1220;border:1px solid var(--line);font:600 12px var(--mono);color:var(--ink)}
+.flow strong{color:var(--ink);font-size:13.5px}
+.note{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:18px;font-size:14px;color:var(--mut)}
+.note::before{content:"";flex:none;width:8px;height:8px;margin-top:7px;border-radius:50%;background:var(--orange);box-shadow:0 0 10px var(--orange)}
+.note b{color:var(--ink)}
+@media(max-width:800px){.trio,.flow{grid-template-columns:minmax(0,1fr)}.flow::before,.flow::after{display:none}}
+</style>
+<section class="slide hero" id="overview" data-title="What we built" data-dock="hero" data-c="#5ef2c4,#0a84ff">
+  <span class="kick" data-a><i></i>Overview</span>
+  <h2 data-a>A small robot body with an offline AI brain</h2>
+  <p class="lead" data-a>The ESP32-WROOM DevKit is the embedded controller: it reads the sensors, draws the face and drives four servos. Heavy AI work — speech recognition and answers — runs offline on the team laptop over USB.</p>
+  <div class="trio" data-a>
+    <div class="glass" style="--c:var(--mint)"><i></i><b>Sense</b><span>HC-SR04 range sensor, INMP441 I²S microphone and an ESP32-CAM camera.</span></div>
+    <div class="glass" style="--c:var(--blue)"><i></i><b>Think</b><span>ESP32 firmware on the robot, plus Whisper and Qwen Instruct via Ollama on the laptop.</span></div>
+    <div class="glass" style="--c:var(--orange)"><i></i><b>Act</b><span>Four MG90S servos, an SSD1309 OLED face and a chest speaker.</span></div>
+  </div>
+  <div class="flow glass" data-a>
+    <div><b>I²S</b><strong>Mic hears</strong>INMP441 records 5 s clips</div>
+    <div><b>USB</b><strong>ESP32 sends</strong>clips over USB serial</div>
+    <div><b>STT</b><strong>Whisper</strong>transcribes the speech</div>
+    <div><b>LLM</b><strong>Qwen / reviewed</strong>replies answer offline</div>
+    <div><b>AMP</b><strong>Robot speaks</strong>laptop → PAM8403 → speaker</div>
+  </div>
+  <p class="note glass" data-a><span><b>Safety by design:</b> generated text can never drive the servos. Motion comes only from the firmware's own commands.</span></p>
+</section>
+
+<!-- SYSTEM ARCHITECTURE -->
+<style>
+.arch{display:grid;gap:0;max-width:1100px;width:100%}
+.anode{padding:18px 20px;border-radius:26px;display:grid;gap:10px;align-content:start}
+.anode h3{display:flex;align-items:center;gap:10px;font-size:19px;letter-spacing:-.02em}
+.anode h3 i{width:12px;height:12px;border-radius:4px;background:var(--c);box-shadow:0 0 12px var(--c)}
+.anode h3 small{font-size:12.5px;font-weight:600;color:var(--c);margin-left:auto;white-space:nowrap}
+.anode p{font-size:14px;color:var(--mut);line-height:1.45}
+.anode .chips span{font-size:12.5px;font-weight:600;padding:6px 11px;border-radius:99px;background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 38%,transparent);color:color-mix(in srgb,var(--c) 70%,#fff)}
+.alinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));height:70px}
+.alink{position:relative;display:grid;place-items:center}
+.alink::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;transform:translateX(-50%);background:repeating-linear-gradient(180deg,var(--c) 0 6px,transparent 6px 12px);background-size:2px 24px;opacity:.85;animation:flow 1s linear infinite}
+.alink.up::before{animation-direction:reverse}
+@keyframes flow{to{background-position:0 24px}}
+.alink span{position:relative;z-index:1;font:600 12px var(--mono);padding:5px 10px;border-radius:99px;background:#0d1220;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);color:color-mix(in srgb,var(--c) 70%,#fff)}
+.arow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.why{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;padding:14px 18px;border-radius:20px;max-width:1100px}
+.why b{color:var(--ink)}
+.why span{color:var(--mut);font-size:15px}
+.why .g{font-size:12px}
+@media(max-width:800px){.arow,.alinks{grid-template-columns:minmax(0,1fr)}.alinks{height:auto}.alink{height:46px}}
+</style>
+<section class="slide wide" id="architecture" data-title="System architecture" data-dock="mini" data-c="#0a84ff,#bf5af2">
+  <span class="kick" data-a><i></i>What the robot can do</span>
+  <h2 data-a>System architecture: a laptop and two boards</h2>
+  <div class="arch" data-a>
+    <div class="anode glass" style="--c:var(--purple)">
+      <h3><i></i>Laptop<small>High-level AI</small></h3>
+      <div class="chips"><span>Speech recognition</span><span>Text-to-speech</span><span>Language models</span><span>Computer vision</span><span>Task planning</span></div>
+    </div>
+    <div class="alinks">
+      <div class="alink" style="--c:var(--mint)"><span>USB serial ⇅</span></div>
+      <div class="alink up" style="--c:#ffd60a"><span>Local Wi-Fi · video ↑</span></div>
+    </div>
+    <div class="arow">
+      <div class="anode glass" style="--c:var(--mint)">
+        <h3><i></i>ESP32-WROOM<small>Main controller</small></h3>
+        <p>Connected to the laptop over USB. Runs all the robot's hardware in real time.</p>
+        <div class="chips"><span>OLED face</span><span>INMP441 mic</span><span>HC-SR04</span><span>4 servos</span></div>
+      </div>
+      <div class="anode glass" style="--c:#ffd60a">
+        <h3><i></i>ESP32-CAM<small>Camera board</small></h3>
+        <p>A separate board that streams video to the laptop over the local Wi-Fi.</p>
+        <div class="chips"><span>OV2640 camera</span><span>Wi-Fi stream</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="why glass" data-a><span class="g" style="--c:var(--orange)">Why two boards?</span><span><b>To divide the responsibilities</b> and avoid overloading one board — the main ESP32 keeps the sensors and servos responsive while the CAM handles video on its own.</span></div>
+</section>
+
+<!-- VOICE INTERACTION -->
+<style>
+.vflow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;position:relative}
+.vstep{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:8px;align-content:start;padding:16px 14px;border-radius:22px;background:rgba(22,26,38,.62);border:1px solid var(--line);transition:transform .5s var(--e),background .4s,border-color .4s,box-shadow .4s}
+.vstep:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+.vstep .n{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;font:700 14px var(--mono);background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 40%,transparent);transition:background .4s,color .4s}
+.vstep b{font-size:15.5px;line-height:1.25}
+.vstep p{font-size:13.5px;color:var(--mut);line-height:1.45}
+.vstep .chips{gap:5px}
+.vstep .chips span{font-size:11.5px;font-weight:600;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--mut)}
+.vstep.act{transform:translateY(-6px);background:color-mix(in srgb,var(--c) 14%,rgba(22,26,38,.8));border-color:var(--c);box-shadow:0 18px 40px -18px var(--c)}
+.vstep.act .n{background:var(--c);color:#05070c}
+.vtrack{height:4px;border-radius:2px;background:rgba(255,255,255,.07);overflow:hidden}
+.vtrack i{display:block;height:100%;width:16.66%;border-radius:2px;background:linear-gradient(90deg,var(--purple),var(--mint));box-shadow:0 0 14px var(--mint);transition:transform .6s var(--e)}
+@media(max-width:1100px){.vflow{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){.vflow{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="slide wide" id="voice" data-title="Voice interaction" data-dock="mini" data-c="#bf5af2,#5ef2c4">
+  <span class="kick" data-a style="--c:var(--purple)"><i></i>What the robot can do</span>
+  <h2 data-a>Voice interaction, from sound to reply</h2>
+  <p class="lead" data-a>Six stages run each time someone talks to the robot. Tap a stage to focus on it.</p>
+  <div class="vtrack" data-a><i id="vtrack"></i></div>
+  <div class="vflow" data-a id="vflow">
+    <button class="vstep" style="--c:var(--purple)"><span class="n">1</span><b>Speech input</b><p>The INMP441 microphone captures the voice.</p><div class="chips"><span>INMP441 · I²S</span></div></button>
+    <button class="vstep" style="--c:var(--blue)"><span class="n">2</span><b>Speech-to-text</b><p>Whisper converts the speech into text.</p><div class="chips"><span>Whisper</span></div></button>
+    <button class="vstep" style="--c:var(--sky)"><span class="n">3</span><b>Understanding</b><p>The system works out what was asked.</p><div class="chips"><span>Intent recognition</span><span>Prepared answers</span><span>MiniLM · English matching</span><span>Ollama + Qwen · open questions (optional)</span></div></button>
+    <button class="vstep" style="--c:var(--mint)"><span class="n">4</span><b>Response</b><p>A text reply is prepared — or the robot asks for clarification.</p><div class="chips"><span>Reply or clarify</span></div></button>
+    <button class="vstep" style="--c:#30d158"><span class="n">5</span><b>Text-to-speech</b><p>The reply is turned back into a voice.</p><div class="chips"><span>Kokoro</span><span>Microsoft voices · fallback</span><span>KemeTone · Egyptian Arabic replies</span></div></button>
+    <button class="vstep" style="--c:var(--orange)"><span class="n">6</span><b>Output</b><p>The speaker plays the response.</p><div class="chips"><span>PAM8403 + speaker</span></div></button>
+  </div>
+</section>
+
+<!-- 3 · COMPONENTS -->
+<style>
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.card{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;align-items:center;padding:14px;border-radius:24px;background:rgba(22,26,38,.62);border:1px solid var(--line);transition:transform .45s var(--e),background .3s,border-color .3s}
+.card:hover,.card:focus-visible{transform:translateY(-4px);background:var(--glass2);border-color:color-mix(in srgb,var(--c) 50%,transparent)}
+.card img{width:64px;height:64px;object-fit:cover;border-radius:16px;background:#fff}
+.card .bat{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:64px;height:64px;padding:10px 8px;border-radius:16px;background:#0f2a1a;border:1px solid rgba(48,209,88,.4)}
+.card .bat i{display:block;border-radius:5px;background:linear-gradient(180deg,#3ee07a,#1f8f4e)}
+.card b{display:block;font-size:15.5px;line-height:1.25}
+.card span{display:block;font-size:13px;color:var(--mut);line-height:1.35;margin-top:3px}
+.card em{font-style:normal;display:inline-block;margin-top:7px;font:600 11.5px var(--mono);color:var(--c)}
+@media(max-width:1100px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.cards{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="slide wide" id="components" data-title="Components" data-dock="mini" data-c="#0a84ff,#bf5af2">
+  <span class="kick" data-a><i></i>Bill of materials</span>
+  <h2 data-a>Everything inside the robot</h2>
+  <p class="lead" data-a>Every part in the robot. Tap any card to jump to its pins and wiring.</p>
+  <div class="cards" data-a>
+    <button class="card" style="--c:var(--mint)" data-goto="esp32"><img src="img/esp32.jpg" alt=""><div><b>ESP32-WROOM DevKit</b><span>38-pin controller · the brain</span><em>PWM · SPI · I²S · GPIO</em></div></button>
+    <button class="card" style="--c:var(--orange)" data-goto="servos"><img src="img/mg90s.jpg" alt=""><div><b>MG90S servo × 4</b><span>Head pan, tilt and both shoulders</span><em>PWM · 50 Hz</em></div></button>
+    <button class="card" style="--c:var(--blue)" data-goto="oled"><img src="img/oled.jpg" alt=""><div><b>SSD1309 OLED</b><span>128 × 64 robot face</span><em>SPI (I²C alternative)</em></div></button>
+    <button class="card" style="--c:var(--purple)" data-goto="mic"><img src="img/inmp441.jpg" alt=""><div><b>INMP441 microphone</b><span>Digital MEMS mic</span><em>I²S</em></div></button>
+    <button class="card" style="--c:var(--mint)" data-goto="ultrasonic"><img src="img/hcsr04.jpg" alt=""><div><b>HC-SR04 sensor</b><span>Ultrasonic distance</span><em>GPIO trigger + echo</em></div></button>
+    <button class="card" style="--c:#ffd60a" data-goto="camera"><img src="img/cam.jpg" alt=""><div><b>ESP32-CAM + OV2640</b><span>Camera board with its own ESP32</span><em>Wi-Fi · UART0</em></div></button>
+    <button class="card" style="--c:#ff6b5e" data-goto="ftdi"><img src="img/ftdi.jpg" alt=""><div><b>FTDI USB-to-Serial</b><span>Programs the ESP32-CAM</span><em>UART</em></div></button>
+    <button class="card" style="--c:#30d158" data-goto="battery"><span class="bat" aria-hidden="true"><i></i><i></i><i></i></span><div><b>3S Li-ion battery</b><span>11.1 V main power source</span><em>Power</em></div></button>
+    <button class="card" style="--c:var(--red)" data-goto="power"><img src="img/lm2596.jpg" alt=""><div><b>LM2596 buck converter</b><span>5.0 V for servos, sensor and amp</span><em>Power</em></div></button>
+        <button class="card" style="--c:var(--sky)" data-goto="audio"><img src="img/amp.jpg" alt=""><div><b>PAM8403 amplifier</b><span>Mono chest audio</span><em>Analogue · no GPIO</em></div></button>
+    <button class="card" style="--c:var(--sky)" data-goto="audio"><img src="img/speaker.jpg" alt=""><div><b>4 Ω · 3 W speaker</b><span>The robot's voice</span><em>Driven by the amplifier</em></div></button>
+  </div>
+</section>
+
+<!-- shared component-slide styles -->
+<style>
+.stage3d{position:relative;height:min(66vh,620px);border-radius:32px;overflow:hidden;background:radial-gradient(120% 90% at 50% 20%,rgba(255,255,255,.08),rgba(255,255,255,.015) 60%);border:1px solid var(--line);box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 40px 80px -40px rgba(0,0,0,.8)}
+.stage3d canvas{position:absolute;inset:0;width:100%!important;height:100%!important;touch-action:none;cursor:grab}
+.stage3d canvas:active{cursor:grabbing}
+.stage3d .photo{position:absolute;inset:14px;border-radius:22px;background:#fff center/contain no-repeat;opacity:0;transform:scale(.96);transition:opacity .5s var(--e),transform .6s var(--e);pointer-events:none}
+.stage3d.show-photo .photo{opacity:1;transform:none}
+.stage3d.show-photo canvas{opacity:0}
+.tools{position:absolute;left:14px;right:14px;top:14px;display:flex;justify-content:space-between;gap:8px;z-index:2;pointer-events:none}
+.tools>*{pointer-events:auto}
+.seg{display:inline-flex;padding:3px;border-radius:12px;background:rgba(20,22,30,.85);border:1px solid var(--line)}
+.seg button{border:0;background:none;padding:7px 12px;min-height:34px;border-radius:9px;font-size:13px;font-weight:600;color:var(--mut);transition:background .3s,color .3s}
+.seg button[aria-pressed=true]{background:rgba(255,255,255,.16);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.cap{position:absolute;left:18px;bottom:14px;right:18px;font-size:12.5px;color:var(--dim);z-index:2;pointer-events:none}
+.stage3d.show-photo .cap{color:#555}
+.pins{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;border-radius:22px;overflow:hidden}
+.pins th{text-align:left;font-size:12px;font-weight:600;color:var(--dim);padding:10px 12px;border-bottom:1px solid var(--line)}
+.pins td{padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:top;line-height:1.4}
+.pins tr:last-child td{border-bottom:0}
+.pins tbody tr{transition:background .25s}
+.pins tbody tr:hover,.pins tbody tr.hot{background:rgba(255,255,255,.07)}
+.pins td:first-child{width:1%;white-space:nowrap}
+.pins td:last-child{color:var(--mut)}
+.pins td:last-child b{color:var(--ink);font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.facts div{padding:12px 14px;border-radius:18px;font-size:13px;color:var(--mut);line-height:1.4}
+.facts b{display:block;color:var(--ink);font-size:15px}
+#tip{position:fixed;z-index:60;max-width:280px;padding:10px 12px;border-radius:14px;background:rgba(18,20,28,.92);border:1px solid var(--line);font-size:13px;line-height:1.4;pointer-events:none;opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s}
+#tip.on{opacity:1;transform:none}
+@media(max-width:1000px){.comp,.wide{grid-template-columns:minmax(0,1fr);padding-right:5vw}.stage3d{height:min(60vh,460px)}}
+@media(max-width:600px){.pins{font-size:13px}.pins td:last-child{display:none}}
+</style>
+
+<!-- 4 · ESP32 -->
+<style>
+.legend{display:flex;flex-wrap:wrap;gap:8px}
+.legend button{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:7px 13px;border-radius:99px;background:var(--glass);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--mut);transition:all .3s var(--e)}
+.legend button i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.legend button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 22%,transparent);border-color:var(--c);color:var(--ink)}
+.rules{display:grid;gap:8px}
+.rules3{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:900px){.rules3{grid-template-columns:minmax(0,1fr)}}
+.rules div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;padding:12px 14px;border-radius:18px;font-size:14px;color:var(--mut)}
+.rules b{color:var(--ink)}
+</style>
+<section class="slide comp" id="esp32" data-title="ESP32-WROOM DevKit" data-dock="mini" data-model="esp32" data-c="#5ef2c4,#0a84ff">
+  <div class="col">
+    <span class="kick" data-a style="--c:var(--mint)"><i></i>Component 1 · Controller</span>
+    <h2 data-a>ESP32-WROOM DevKit — the brain</h2>
+    <p class="lead" data-a>A 38-pin classic ESP32-WROOM board. Every peripheral talks to it through a GPIO chosen for a reason. Tap a group to light its pins on the board.</p>
+    <div class="legend" data-a id="legend">
+      <button style="--c:var(--orange)" data-grp="servo" aria-pressed="false"><i></i>Servos · PWM</button>
+      <button style="--c:var(--blue)" data-grp="oled" aria-pressed="false"><i></i>OLED · SPI</button>
+      <button style="--c:var(--purple)" data-grp="mic" aria-pressed="false"><i></i>Mic · I²S</button>
+      <button style="--c:var(--mint)" data-grp="us" aria-pressed="false"><i></i>HC-SR04 · GPIO</button>
+      <button style="--c:var(--sky)" data-grp="alt" aria-pressed="false"><i></i>I²C alternative</button>
+      <button style="--c:var(--grey)" data-grp="avoid" aria-pressed="false"><i></i>Pins we avoided</button>
+    </div>
+    <div class="rules" data-a>
+      <div class="glass"><span class="g" style="--c:var(--mint)">3.3 V</span><span><b>3.3 V logic only.</b> Never feed 5 V straight into a GPIO — the HC-SR04 echo goes through a divider.</span></div>
+      <div class="glass"><span class="g" style="--c:var(--purple)">34 · 35</span><span><b>Input-only pins</b> are used exactly where data only comes in: the echo and the mic data.</span></div>
+      <div class="glass"><span class="g" style="--c:var(--grey)">0 2 5 12 15</span><span><b>Boot strapping pins avoided</b>, GPIO6–11 belong to the flash, and GPIO1/3 stay free for USB serial to the laptop.</span></div>
+    </div>
+  </div>
+  <div class="stage3d" data-a>
+    <div class="photo" style="background-image:url(img/esp32.jpg)"></div>
+    <div class="tools"><div class="seg"><button data-v="3d" aria-pressed="true">3D model</button><button data-v="photo" aria-pressed="false">Guide photo</button></div><div class="seg"><button data-act="spin" aria-pressed="true">Auto-rotate</button><button data-act="reset">Reset</button></div></div>
+    <p class="cap">Drag to rotate · scroll to zoom · hover a pin. Layout follows a common 38-pin DevKitC — always check your own board's labels.</p>
+  </div>
+</section>
+
+<!-- 5 · SERVOS -->
+<style>
+.pwm{padding:16px;border-radius:22px;display:grid;gap:10px}
+.pwm label{display:flex;justify-content:space-between;font-size:14px;color:var(--mut)}
+.pwm output{font:600 14px var(--mono);color:var(--orange)}
+.pwm input{width:100%;accent-color:var(--orange);height:34px}
+.wave{position:relative;height:46px;border-radius:12px;background:rgba(255,255,255,.04);overflow:hidden}
+.wave span{position:absolute;bottom:8px;height:28px;border:2px solid var(--orange);border-bottom:0;box-shadow:0 -6px 18px -6px var(--orange)}
+.wave::after{content:"";position:absolute;left:0;right:0;bottom:8px;height:2px;background:rgba(255,159,67,.5)}
+</style>
+<section class="slide comp" id="servos" data-title="MG90S servos" data-dock="mini" data-model="servos" data-c="#ff9f43,#bf5af2">
+  <div class="col">
+    <span class="kick" data-a style="--c:var(--orange)"><i></i>Component 2 · Actuators</span>
+    <h2 data-a>Four MG90S servos, four direct PWM pins</h2>
+    <p class="lead" data-a>The ESP32's LEDC hardware makes a 50 Hz signal on each pin; pulse width sets the angle. The ESP32 drives all four directly.</p>
+    <div class="pm glass" data-a style="--c:var(--orange)"><header><b>Pin map</b><span>10 kΩ pull-down on every signal</span></header><div class="pmr" data-pin="GPIO16"><b>Head pan · S0</b><span class="to"><i></i>GPIO 16</span><em>PWM 50 Hz · free output, no boot role</em></div><div class="pmr" data-pin="GPIO17"><b>Head tilt · S1</b><span class="to"><i></i>GPIO 17</span><em>PWM 50 Hz · right beside GPIO 16</em></div><div class="pmr" data-pin="GPIO32"><b>Left arm · S2</b><span class="to"><i></i>GPIO 32</span><em>PWM 50 Hz · no boot role, ADC unused</em></div><div class="pmr" data-pin="GPIO33"><b>Right arm · S3</b><span class="to"><i></i>GPIO 33</span><em>PWM 50 Hz · beside GPIO 32</em></div><div class="pmr"><b>Red · V+</b><span class="to"><i></i>5 V rail</span><em>LM2596 output — never from the ESP32</em></div><div class="pmr"><b>Brown · GND</b><span class="to"><i></i>Common GND</span><em>Shared with the ESP32 and the LM2596</em></div></div>
+    <div class="pwm glass" data-a>
+      <label for="pw">Pulse width (try it — the horns follow) <output id="pwo">1,500 µs · centre</output></label>
+      <input id="pw" type="range" min="1000" max="2000" step="10" value="1500">
+      <div class="wave" id="wave"></div>
+      <span class="small">50 Hz = one pulse every 20 ms · 10 kΩ pull-down on every signal · power from the LM2596 5 V rail</span>
+    </div>
+  </div>
+  <div class="stage3d" data-a>
+    <div class="photo" style="background-image:url(img/mg90s.jpg)"></div>
+    <div class="tools"><div class="seg"><button data-v="3d" aria-pressed="true">3D model</button><button data-v="photo" aria-pressed="false">Guide photo</button></div><div class="seg"><button data-act="spin" aria-pressed="true">Auto-rotate</button><button data-act="reset">Reset</button></div></div>
+    <p class="cap">Wires: orange = PWM signal · red = V+ from the 5 V rail · brown = ground. Hover a row to see that joint move.</p>
+  </div>
+</section>
+
+<!-- 6 · OLED -->
+<section class="slide comp" id="oled" data-title="SSD1309 OLED" data-dock="mini" data-model="oled" data-c="#0a84ff,#64d2ff">
+  <div class="col">
+    <span class="kick" data-a style="--c:var(--blue)"><i></i>Component 3 · Display</span>
+    <h2 data-a>SSD1309 OLED — the robot's face</h2>
+    <p class="lead" data-a>A 128 × 64 panel over SPI. Data only ever flows <i>to</i> the screen, so no MISO line is needed — that frees GPIO19 for the microphone.</p>
+    <div class="pm glass" data-a style="--c:var(--blue)"><header><b>Pin map</b><span>SPI · default mode</span></header><div class="pmr" data-pin="D0"><b>D0 / CLK</b><span class="to"><i></i>GPIO 18</span><em>Native VSPI clock</em></div><div class="pmr" data-pin="D1"><b>D1 / MOSI</b><span class="to"><i></i>GPIO 23</span><em>Native VSPI data out</em></div><div class="pmr" data-pin="CS"><b>CS</b><span class="to"><i></i>GPIO 27</span><em>Chip select · keeps off strapping GPIO 5</em></div><div class="pmr" data-pin="DC"><b>DC</b><span class="to"><i></i>GPIO 26</span><em>Command / data select</em></div><div class="pmr" data-pin="RES"><b>RES</b><span class="to"><i></i>GPIO 25</span><em>Reset pulse at start-up</em></div><div class="pmr" data-pin="VCC"><b>VCC</b><span class="to"><i></i>3V3</span><em>Verified 3.3 V from the DevKit</em></div><div class="pmr" data-pin="GND"><b>GND</b><span class="to"><i></i>Common GND</span><em>Shared reference</em></div></div>
+    <p class="note glass" data-a><span><b>I²C alternative:</b> set <code>ROBOT_OLED_I2C</code> to 1 → SDA GPIO21, SCL GPIO22 (Arduino defaults), reset GPIO25, pull-ups to 3V3 only, address 0x3C or 0x3D.</span></p>
+  </div>
+  <div class="stage3d" data-a>
+    <div class="photo" style="background-image:url(img/oled.jpg)"></div>
+    <div class="tools"><div class="seg"><button data-v="3d" aria-pressed="true">3D model</button><button data-v="photo" aria-pressed="false">Guide photo</button></div><div class="seg"><button data-act="spin" aria-pressed="true">Auto-rotate</button><button data-act="reset">Reset</button></div></div>
+    <p class="cap">7-pin SPI module · the screen shows the robot's eyes. The guide photo shows the 4-pin I²C version.</p>
+  </div>
+</section>
+
+<!-- 7 · MIC -->
+<section class="slide comp" id="mic" data-title="INMP441 microphone" data-dock="mini" data-model="mic" data-c="#bf5af2,#0a84ff">
+  <div class="col">
+    <span class="kick" data-a style="--c:var(--purple)"><i></i>Component 4 · Sensor</span>
+    <h2 data-a>INMP441 — a digital I²S microphone</h2>
+    <p class="lead" data-a>The mic outputs digital audio over I²S, so the ESP32 needs no ADC. The ESP32 is the clock master: it drives the two clocks and reads the data line.</p>
+    <div class="pm glass" data-a style="--c:var(--purple)"><header><b>Pin map</b><span>I²S · ESP32 is clock master</span></header><div class="pmr" data-pin="SCK"><b>SCK / BCLK</b><span class="to"><i></i>GPIO 4</span><em>I²S bit clock out</em></div><div class="pmr" data-pin="WS"><b>WS</b><span class="to"><i></i>GPIO 19</span><em>Word select · free since OLED has no MISO</em></div><div class="pmr" data-pin="SD"><b>SD / DOUT</b><span class="to"><i></i>GPIO 35</span><em>Input-only · audio data in</em></div><div class="pmr" data-pin="VDD"><b>VDD</b><span class="to"><i></i>3V3</span><em>3.3 V from the DevKit</em></div><div class="pmr" data-pin="GND"><b>GND</b><span class="to"><i></i>Common GND</span><em>Shared reference</em></div><div class="pmr" data-pin="LR"><b>L/R</b><span class="to"><i></i>GND</span><em>Selects the left channel</em></div></div>
+    <div class="facts" data-a>
+      <div class="glass"><b>5 s clips</b>sent to the laptop over USB</div>
+      <div class="glass"><b>Keep it clear</b>sound port away from speaker vibration</div>
+    </div>
+  </div>
+  <div class="stage3d" data-a>
+    <div class="photo" style="background-image:url(img/inmp441.jpg)"></div>
+    <div class="tools"><div class="seg"><button data-v="3d" aria-pressed="true">3D model</button><button data-v="photo" aria-pressed="false">Guide photo</button></div><div class="seg"><button data-act="spin" aria-pressed="true">Auto-rotate</button><button data-act="reset">Reset</button></div></div>
+    <p class="cap">Purple rings = incoming sound. Pins point out of the back of the board.</p>
+  </div>
+</section>
+
+<!-- 8 · ULTRASONIC -->
+<style>
+.div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;padding:16px;border-radius:22px;align-items:center}
+.div svg{width:100%;height:auto}
+.div label{display:flex;justify-content:space-between;font-size:14px;color:var(--mut)}
+.div output{font:600 14px var(--mono);color:var(--mint)}
+.div input{width:100%;accent-color:var(--mint);height:34px}
+.div .big{font-size:21px;font-weight:700;letter-spacing:-.03em}
+@media(max-width:700px){.div{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="slide comp" id="ultrasonic" data-title="HC-SR04 sensor" data-dock="mini" data-model="us" data-c="#5ef2c4,#0a84ff">
+  <div class="col">
+    <span class="kick" data-a style="--c:var(--mint)"><i></i>Component 5 · Sensor</span>
+    <h2 data-a>HC-SR04 — distance by echo</h2>
+    <p class="lead" data-a>A short trigger pulse fires an ultrasonic burst. The echo pin stays high until the sound returns, so the pulse length gives the distance.</p>
+    <div class="pm glass" data-a style="--c:var(--mint)"><header><b>Pin map</b><span>Wiring rev. 15 Dec 2026</span></header><div class="pmr" data-pin="VCC"><b>VCC</b><span class="to"><i></i>5 V rail</span><em>LM2596 output</em></div><div class="pmr" data-pin="TRIG"><b>TRIG</b><span class="to"><i></i>GPIO 14</span><em>Trigger output · confirm 3.3 V threshold</em></div><div class="pmr" data-pin="ECHO"><b>ECHO</b><span class="to"><i></i>GPIO 34</span><em>Input-only · via 2.2 kΩ / 3.3 kΩ divider</em></div><div class="pmr" data-pin="GND"><b>GND</b><span class="to"><i></i>Common GND</span><em>Low-impedance return</em></div></div>
+    <div class="div glass" data-a>
+      <svg viewBox="0 0 260 150" aria-label="Voltage divider: ECHO, 2.2 kilo-ohm, junction to GPIO34, 3.3 kilo-ohm to ground">
+        <g fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2">
+          <path d="M20 30h40M100 30h40M140 30v20M140 100v25M140 30h50"/>
+          <path d="M60 30l5-8 8 16 8-16 8 16 8-16 3 8" stroke="#5ef2c4"/>
+          <path d="M140 50l-8 5 16 8-16 8 16 8-16 8 16 8-8 5" stroke="#5ef2c4"/>
+          <path d="M126 125h28M131 131h18M136 137h8"/>
+        </g>
+        <circle cx="140" cy="30" r="4" fill="#5ef2c4"/>
+        <g font-family="Inter,sans-serif" font-size="12" fill="#f5f7fb">
+          <text x="4" y="20">ECHO 5 V</text><text x="64" y="54">2.2 kΩ</text><text x="158" y="80">3.3 kΩ</text>
+          <text x="194" y="26" fill="#5ef2c4" font-weight="700">GPIO34</text><text x="194" y="42" fill="#5ef2c4">≈ 3.0 V</text><text x="160" y="134">GND</text>
+        </g>
+      </svg>
+      <div style="display:grid;gap:8px">
+        <span class="small">5 V × 3.3 ÷ (2.2 + 3.3) = <b style="color:var(--mint)">3.0 V</b> · 1 % resistors</span>
+        <label for="dist">Distance <output id="disto">50 cm</output></label>
+        <input id="dist" type="range" min="2" max="300" value="50">
+        <span class="big" id="echo">2,915 µs</span>
+        <span class="small">echo pulse = 2 × distance ÷ 343 m/s</span>
+      </div>
+    </div>
+  </div>
+  <div class="stage3d" data-a>
+    <div class="photo" style="background-image:url(img/hcsr04.jpg)"></div>
+    <div class="tools"><div class="seg"><button data-v="3d" aria-pressed="true">3D model</button><button data-v="photo" aria-pressed="false">Guide photo</button></div><div class="seg"><button data-act="spin" aria-pressed="true">Auto-rotate</button><button data-act="reset">Reset</button></div></div>
+    <p class="cap">Mint rings = the outgoing ultrasonic burst. Hover a pin for its job.</p>
+  </div>
+</section>
+
+<!-- CAMERA -->
+<section class="slide comp" id="camera" data-title="ESP32-CAM + OV2640" data-dock="mini" data-model="cam" data-c="#ffd60a,#0a84ff">
+  <div class="col">
+    <span class="kick" data-a style="--c:#ffd60a"><i></i>Component 6 · Camera</span>
+    <h2 data-a>ESP32-CAM + OV2640 — the robot's eye</h2>
+    <p class="lead" data-a>A second, separate ESP32 board with its own camera and Wi-Fi. It captures photos or streams video, and uses <b>none</b> of the main DevKit's GPIOs.</p>
+    <div class="pm glass" data-a style="--c:#ffd60a"><header><b>Pin map</b><span>Separate board · UART0</span></header><div class="pmr" data-pin="CAM"><b>OV2640</b><span class="to"><i></i>FPC ribbon</span><em>Image sensor on the CAM board itself</em></div><div class="pmr" data-pin="5V"><b>5V</b><span class="to"><i></i>5 V in</span><em>From the FTDI VCC (jumper on 5 V)</em></div><div class="pmr" data-pin="GND"><b>GND</b><span class="to"><i></i>Common GND</span><em>Shared reference</em></div><div class="pmr" data-pin="U0R"><b>U0R</b><span class="to"><i></i>GPIO 3</span><em>UART0 RX · code and data come in</em></div><div class="pmr" data-pin="U0T"><b>U0T</b><span class="to"><i></i>GPIO 1</span><em>UART0 TX · serial messages go out</em></div><div class="pmr" data-pin="IO0"><b>IO0</b><span class="to"><i></i>GND at reset</span><em>Enters flash mode for uploading</em></div></div>
+    <div class="facts" data-a>
+      <div class="glass"><b>Wi-Fi stream</b>photos or video, depending on the program</div>
+      <div class="glass"><b>Handle with care</b>the ribbon cable when fitting the camera</div>
+    </div>
+  </div>
+  <div class="stage3d" data-a>
+    <div class="photo" style="background-image:url(img/cam.jpg)"></div>
+    <div class="tools"><div class="seg"><button data-v="3d" aria-pressed="true">3D model</button><button data-v="photo" aria-pressed="false">Guide photo</button></div><div class="seg"><button data-act="spin" aria-pressed="true">Auto-rotate</button><button data-act="reset">Reset</button></div></div>
+    <p class="cap">Yellow = the OV2640 camera. Its pins connect to the FTDI with jumper wires.</p>
+  </div>
+</section>
+
+<!-- FTDI -->
+<style>
+.vs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.vs div{padding:12px 14px;border-radius:18px;font-size:13.5px;color:var(--mut);line-height:1.4}
+.vs b{display:block;color:var(--ink);font-size:14.5px;margin-bottom:2px}
+.vs .win{border-color:rgba(10,132,255,.45);background:rgba(10,132,255,.1)}
+</style>
+<section class="slide comp" id="ftdi" data-title="FTDI USB-to-Serial" data-dock="mini" data-model="ftdi" data-c="#ff453a,#ffd60a">
+  <div class="col">
+    <span class="kick" data-a style="--c:#ff6b5e"><i></i>Component 7 · Programmer</span>
+    <h2 data-a>FTDI USB-to-Serial — programs the camera</h2>
+    <p class="lead" data-a>The ESP32-CAM has no USB port. The FTDI (FT232RL) links it to the laptop over UART, so we can upload code and read debug messages. It's only connected while programming.</p>
+    <div class="pm glass" data-a style="--c:#ff6b5e"><header><b>Pin map</b><span>TX → RX · RX → TX</span></header><div class="pmr" data-pin="TX"><b>TX</b><span class="to"><i></i>U0R · GPIO 3</span><em>FTDI sends → CAM receives</em></div><div class="pmr" data-pin="RX"><b>RX</b><span class="to"><i></i>U0T · GPIO 1</span><em>CAM sends → FTDI receives</em></div><div class="pmr" data-pin="GND"><b>GND</b><span class="to"><i></i>CAM GND</span><em>Shared reference</em></div><div class="pmr" data-pin="VCC"><b>VCC</b><span class="to"><i></i>CAM 5V</span><em>If the jumper is set to 5 V</em></div><div class="pmr" data-pin="JMP"><b>Jumper</b><span class="to"><i></i>3.3 V / 5 V</span><em>Selects the output voltage</em></div></div>
+    <div class="vs" data-a>
+      <div class="glass win"><b>Flash mode</b>Connect GPIO0 to GND, then reset the CAM → upload the program.</div>
+      <div class="glass"><b>Run mode</b>Remove the GPIO0–GND wire, then reset again to run it.</div>
+    </div>
+  </div>
+  <div class="stage3d" data-a>
+    <div class="photo" style="background-image:url(img/ftdi-wiring.jpg)"></div>
+    <div class="tools"><div class="seg"><button data-v="3d" aria-pressed="true">3D model</button><button data-v="photo" aria-pressed="false">Guide photo</button></div><div class="seg"><button data-act="spin" aria-pressed="true">Auto-rotate</button><button data-act="reset">Reset</button></div></div>
+    <p class="cap">FT232RL module · coloured pins are the four we wire. DTR and CTS stay unused.</p>
+  </div>
+</section>
+
+<!-- BATTERY -->
+<style>
+.cells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:8px;align-items:center;padding:14px 16px;border-radius:20px}
+.cells span{display:grid;place-items:center;height:54px;border-radius:14px;background:linear-gradient(180deg,rgba(48,209,88,.28),rgba(48,209,88,.1));border:1px solid rgba(48,209,88,.45);font:600 15px var(--mono);color:#b7f5c6}
+.cells b{font-size:24px;letter-spacing:-.03em;padding-left:8px}
+.cells small{grid-column:1/-1;font-size:13px;color:var(--dim)}
+</style>
+<section class="slide comp" id="battery" data-title="3S Li-ion battery" data-dock="mini" data-model="battery" data-c="#30d158,#ff453a">
+  <div class="col">
+    <span class="kick" data-a style="--c:#30d158"><i></i>Component 8 · Power source</span>
+    <h2 data-a>3S Li-ion pack — the main power source</h2>
+    <p class="lead" data-a>Three lithium cells in series. Their voltages add up, and the pack feeds the LM2596, which turns it into a steady 5 V.</p>
+    <div class="cells glass" data-a><span>3.7 V</span><span>3.7 V</span><span>3.7 V</span><b>= 11.1 V</b><small>11.1 V nominal · 12.6 V fully charged</small></div>
+    <div class="pm glass" data-a style="--c:#30d158"><header><b>Pin map</b><span>Series: + of one cell to − of the next</span></header><div class="pmr" data-pin="+"><b>Pack +</b><span class="to"><i></i>LM2596 IN+</span><em>Through the fuse and switch</em></div><div class="pmr" data-pin="-"><b>Pack −</b><span class="to"><i></i>LM2596 IN−</span><em>Becomes the common ground</em></div></div>
+    <p class="note glass" data-a><span><b>Before first power-up:</b> check the pack can supply all components together — the four servos are the biggest load.</span></p>
+  </div>
+  <div class="stage3d" data-a>
+    
+    <div class="tools"><span></span><div class="seg"><button data-act="spin" aria-pressed="true">Auto-rotate</button><button data-act="reset">Reset</button></div></div>
+    <p class="cap">Three 3.7 V cells joined by nickel strips. Hover the leads.</p>
+  </div>
+</section>
+
+<!-- 9 · POWER -->
+<style>
+.rails{display:grid;gap:10px}
+.rail{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;padding:10px 16px;border-radius:20px}
+.rail i{width:10px;height:34px;border-radius:6px;background:var(--c);box-shadow:0 0 16px var(--c)}
+.rail b{display:block;font-size:15px}
+.rail span{font-size:13.5px;color:var(--mut);line-height:1.4}
+.rail .arrow{font:600 12.5px var(--mono);color:var(--c)}
+</style>
+<section class="slide comp" id="power" data-title="Power rails" data-dock="mini" data-model="buck" data-c="#ff453a,#ff9f43">
+  <div class="col">
+    <span class="kick" data-a style="--c:var(--red)"><i></i>Component 9 · Power</span>
+    <h2 data-a>Two supply paths, one common ground</h2>
+    <p class="lead" data-a>The motors and accessories run from the LM2596; the ESP32 runs from USB. The two positive supplies stay separate — only the grounds join.</p>
+    <div class="rails" data-a>
+      <div class="rail glass" style="--c:var(--red)"><i></i><div><span class="arrow">3S Li-ion pack (11.1 V) → fuse, switch → LM2596</span><b>5 V rail · 5.0 V at the load</b><span>4 servos, HC-SR04 and PAM8403 · set with a meter, check the servos’ total current</span></div></div>
+      <div class="rail glass" style="--c:var(--mint)"><i></i><div><span class="arrow">Laptop USB → DevKit → onboard 3V3</span><b>Logic · data and board power</b><span>VIN / 5V stays open · 3V3 feeds mic + OLED</span></div></div>
+    </div>
+    <div class="pm glass" data-a style="--c:var(--red)"><header><b>LM2596 pin map</b><span>Keep the positive outputs separate</span></header><div class="pmr" data-pin="IN+"><b>IN+</b><span class="to"><i></i>3S pack +</span><em>From the 3S pack, after the fuse and switch</em></div><div class="pmr" data-pin="IN-"><b>IN−</b><span class="to"><i></i>Common GND</span><em>Pack negative · common GND</em></div><div class="pmr" data-pin="OUT+"><b>OUT+</b><span class="to"><i></i>5.0 V rail</span><em>Set with a meter first · servos, HC-SR04, amp</em></div><div class="pmr" data-pin="OUT-"><b>OUT−</b><span class="to"><i></i>Common GND</span><em>Joins every supply return</em></div></div>
+  </div>
+  <div class="stage3d" data-a>
+    <div class="photo" style="background-image:url(img/lm2596.jpg)"></div>
+    <div class="tools"><div class="seg"><button data-v="3d" aria-pressed="true">3D model</button><button data-v="photo" aria-pressed="false">Guide photo</button></div><div class="seg"><button data-act="spin" aria-pressed="true">Auto-rotate</button><button data-act="reset">Reset</button></div></div>
+    <p class="cap">LM2596 module · 3–40 V in, adjustable out. Turn the blue trimpot to set 5.0 V.</p>
+  </div>
+</section>
+
+<!-- 10 · AUDIO -->
+<section class="slide comp" id="audio" data-title="Audio" data-dock="mini" data-model="amp" data-c="#64d2ff,#5ef2c4">
+  <div class="col">
+    <span class="kick" data-a style="--c:var(--sky)"><i></i>Component 10 · Audio</span>
+    <h2 data-a>PAM8403 + chest speaker</h2>
+    <p class="lead" data-a>The voice comes from the laptop, not the ESP32 — so the speaker needs no GPIO at all. The amplifier boosts the laptop's headphone signal.</p>
+    <div class="pm glass" data-a style="--c:var(--sky)"><header><b>Pin map</b><span>No ESP32 GPIO needed</span></header><div class="pmr" data-pin="INL"><b>IN L</b><span class="to"><i></i>Headphone L</span><em>Laptop audio · mono, start muted</em></div><div class="pmr" data-pin="G"><b>G</b><span class="to"><i></i>Sleeve</span><em>Audio input ground</em></div><div class="pmr" data-pin="5V"><b>5V</b><span class="to"><i></i>5 V rail</span><em>LM2596 output</em></div><div class="pmr" data-pin="GND"><b>GND</b><span class="to"><i></i>Common GND</span><em>Check current and heat during playback</em></div><div class="pmr" data-pin="L+"><b>L+</b><span class="to"><i></i>Speaker +</span><em>4 Ω / 3 W speaker</em></div><div class="pmr" data-pin="L-"><b>L−</b><span class="to"><i></i>Speaker −</span><em>Never connect to ground</em></div><div class="pmr" data-pin="R+ R-"><b>R+ · R−</b><span class="to"><i></i>Open</span><em>Leave unconnected</em></div></div>
+    <p class="note glass" data-a><span><b>Bluetooth option:</b> an XH-A158 board can replace it if its markings and speaker rating match — pair it with the laptop and drop the analogue cable.</span></p>
+  </div>
+  <div class="stage3d" data-a>
+    <div class="photo" style="background-image:url(img/amp.jpg)"></div>
+    <div class="tools"><div class="seg"><button data-v="3d" aria-pressed="true">3D model</button><button data-v="photo" aria-pressed="false">Guide photo</button></div><div class="seg"><button data-act="spin" aria-pressed="true">Auto-rotate</button><button data-act="reset">Reset</button></div></div>
+    <p class="cap">The speaker cone moves while the robot talks. Hover the pads.</p>
+  </div>
+</section>
+
+<!-- 11 · GPIO MAP -->
+<style>
+.map{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start}
+.map .pins td:last-child{color:var(--mut)}
+.map .pins td{padding:5px 12px}
+.bars{display:grid;gap:12px;padding:18px;border-radius:24px}
+.bars div{display:grid;gap:6px;font-size:14px}
+.bars p{display:flex;justify-content:space-between}
+.bars s{display:block;height:12px;border-radius:6px;background:rgba(255,255,255,.07);text-decoration:none;overflow:hidden}
+.bars s i{display:block;height:100%;width:0;border-radius:6px;background:var(--c);box-shadow:0 0 14px var(--c);transition:width 1.2s var(--e) .5s}
+.on .bars s i{width:var(--w)}
+@media(max-width:1000px){.map{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="slide wide" id="gpio-map" data-title="Full GPIO map" data-dock="mini" data-c="#0a84ff,#ff9f43">
+  <span class="kick" data-a><i></i>Wiring reference</span>
+  <h2 data-a>14 GPIOs, each chosen for its capability</h2>
+  <div class="pmg" data-a><div class="pm glass"  style="--c:var(--orange)"><header><b>MG90S servos · PWM</b><span></span></header><div class="pmr"><b>Head pan</b><span class="to"><i></i>GPIO 16</span><em>LEDC 50 Hz</em></div><div class="pmr"><b>Head tilt</b><span class="to"><i></i>GPIO 17</span><em>LEDC 50 Hz</em></div><div class="pmr"><b>Left arm</b><span class="to"><i></i>GPIO 32</span><em>LEDC 50 Hz</em></div><div class="pmr"><b>Right arm</b><span class="to"><i></i>GPIO 33</span><em>LEDC 50 Hz</em></div></div><div class="pm glass"  style="--c:var(--blue)"><header><b>SSD1309 OLED · SPI</b><span></span></header><div class="pmr"><b>D0 / CLK</b><span class="to"><i></i>GPIO 18</span><em>VSPI clock</em></div><div class="pmr"><b>D1 / MOSI</b><span class="to"><i></i>GPIO 23</span><em>VSPI data</em></div><div class="pmr"><b>CS</b><span class="to"><i></i>GPIO 27</span><em>Digital out</em></div><div class="pmr"><b>DC</b><span class="to"><i></i>GPIO 26</span><em>Digital out</em></div><div class="pmr"><b>RES</b><span class="to"><i></i>GPIO 25</span><em>Digital out</em></div></div><div class="pm glass"  style="--c:var(--purple)"><header><b>INMP441 · I²S</b><span></span></header><div class="pmr"><b>SCK / BCLK</b><span class="to"><i></i>GPIO 4</span><em>Clock out</em></div><div class="pmr"><b>WS</b><span class="to"><i></i>GPIO 19</span><em>Word select</em></div><div class="pmr"><b>SD</b><span class="to"><i></i>GPIO 35</span><em>Input-only</em></div></div><div class="pm glass"  style="--c:var(--mint)"><header><b>HC-SR04</b><span></span></header><div class="pmr"><b>TRIG</b><span class="to"><i></i>GPIO 14</span><em>Digital out</em></div><div class="pmr"><b>ECHO</b><span class="to"><i></i>GPIO 34</span><em>Input-only + divider</em></div></div></div>
+    <div class="rules rules3" data-a>
+        <div class="glass"><span class="g" style="--c:var(--sky)">21 · 22</span><span><b>Reserved</b> for the I²C OLED alternative only.</span></div>
+        <div class="glass"><span class="g" style="--c:var(--grey)">1 · 3</span><span><b>UART0 kept free</b> — USB serial links the robot to the laptop AI.</span></div>
+        <div class="glass"><span class="g" style="--c:#ffd60a">CAM</span><span><b>ESP32-CAM is separate</b> — it uses none of these DevKit pins.</span></div>
+        <div class="glass"><span class="g" style="--c:var(--grey)">6 – 11</span><span><b>Never used</b> — wired to the module's flash chip.</span></div>
+      </div>
+
+</section>
+
+<!-- 13 · THANKS -->
+<style>
+.ty h1{font-size:clamp(56px,8vw,120px)}
+.who{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:640px}
+.who div{padding:20px 22px;border-radius:26px}
+.who small{display:block;font-size:13px;color:var(--dim)}
+.who b{font-size:clamp(20px,2vw,26px);letter-spacing:-.02em}
+@media(max-width:600px){.who{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="slide hero ty" id="thanks" data-title="Thank you" data-dock="hero" data-c="#5ef2c4,#ff9f43">
+  <span class="kick" data-a><i></i>The Egyptian Chinese University · Computer Architecture</span>
+  <h1 data-a><em>Thank you</em></h1>
+  <p class="lead" data-a>For your guidance and support throughout this project.</p>
+  <div class="who" data-a>
+    <div class="glass"><small>Supervisor</small><b>Dr. Noha Mohamed</b></div>
+    <div class="glass"><small>With thanks to</small><b>Dr. Habiba</b></div>
+  </div>
+  <div class="hint" data-a><span>Questions are welcome — and the robot is still watching.</span><button class="cta" data-go="0">Back to start</button></div>
+</section>
+</main>
+
+<style>
+#robot{position:fixed;z-index:5;right:0;top:0;width:46vw;height:100vh;transition:width 1s var(--e),height 1s var(--e),right 1s var(--e),bottom 1s var(--e),top 1s var(--e),border-radius 1s var(--e),background 1s}
+#robot canvas{display:block;width:100%!important;height:100%!important}
+body[data-dock=mini] #robot{top:calc(100vh - 34vh - 96px);right:1.6vw;width:17vw;height:34vh;border-radius:30px;background:radial-gradient(80% 70% at 50% 60%,rgba(94,242,196,.1),transparent 70%)}
+#load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:12px;font-size:13px;color:var(--mut);text-align:center;transition:opacity .6s}
+#load svg{width:64px;height:64px;transform:rotate(-90deg)}
+#load circle{fill:none;stroke-width:4}
+#load.gone{opacity:0;pointer-events:none}
+#bubble{position:fixed;z-index:40;padding:10px 14px;border-radius:18px 18px 4px 18px;background:#fff;color:#05070c;font-weight:700;font-size:15px;pointer-events:none;opacity:0;transform:translate(-100%,-100%) scale(.6);transform-origin:100% 100%;transition:opacity .25s,transform .45s var(--e);white-space:nowrap;box-shadow:0 14px 40px rgba(0,0,0,.4)}
+#bubble.on{opacity:1;transform:translate(-100%,-100%) scale(1)}
+.spark{position:fixed;z-index:39;width:9px;height:9px;border-radius:50%;pointer-events:none;animation:spark .9s var(--e) forwards}
+@keyframes spark{to{transform:translate(var(--x),var(--y)) scale(0);opacity:0}}
+#nav{position:fixed;z-index:30;left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:6px;border-radius:99px}
+#nav button{border:0;background:none;min-width:44px;height:44px;border-radius:99px;display:grid;place-items:center;transition:background .25s}
+#nav button:hover{background:rgba(255,255,255,.1)}
+#nav svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#where{display:grid;justify-items:center;padding:0 10px;min-width:170px;line-height:1.2}
+#where b{font-size:14px}
+#where span{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+#dots{position:fixed;z-index:20;left:22px;top:50%;transform:translateY(-50%);display:grid;gap:9px}
+#dots button{width:8px;height:8px;padding:0;border:0;border-radius:99px;background:rgba(255,255,255,.22);transition:height .5s var(--e),background .3s}
+#dots button[aria-current=true]{height:26px;background:var(--mint);box-shadow:0 0 12px var(--mint)}
+@media(max-width:1000px){body[data-dock] #robot{top:auto;bottom:86px;right:10px;width:120px;height:150px;border-radius:24px}#dots{display:none}.hero{padding-right:5vw}#brand{display:none}#where{min-width:110px}}
+</style>
+<div id="robot"><div id="load"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" stroke="rgba(255,255,255,.1)"/><circle id="ring" cx="32" cy="32" r="28" stroke="#5ef2c4" stroke-linecap="round" stroke-dasharray="176" stroke-dashoffset="176"/></svg><span id="lt">Waking up the robot…</span></div></div>
+<div id="bubble"></div>
+<div id="tip"></div>
+<div id="dots"></div>
+<nav id="nav" class="glass">
+  <button id="prev" aria-label="Previous slide"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <div id="where"><b id="wt">Embedded AI Mobile Robot</b><span id="wn">1 / 18</span></div>
+  <button id="next" aria-label="Next slide"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  <button id="fs" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+</nav>
+
+<script type="importmap">
+{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const V3=THREE.Vector3, reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const C={servo:'#ff9f43',oled:'#0a84ff',mic:'#bf5af2',us:'#5ef2c4',pwr:'#ff453a',gnd:'#98989d',alt:'#64d2ff',avoid:'#5c5c63',free:'#8e8e93'};
+
+/* ================= SLIDES ================= */
+const slides=$$('.slide'); const N=slides.length;
+slides.forEach(s=>s.querySelectorAll('[data-a]').forEach((e,i)=>e.style.setProperty('--i',i)));
+$('#dots').innerHTML=slides.map((s,i)=>`<button data-i="${i}" aria-label="${s.dataset.title}"></button>`).join('');
+const orbs=$$('#bg i');
+let cur=-1;
+function go(i){
+  i=Math.max(0,Math.min(N-1,i)); if(i===cur)return; if(cur>=0&&slides[cur].id==='tour')Tour.pause(); cur=i;
+  slides.forEach((s,k)=>{s.classList.toggle('on',k===i);s.classList.toggle('past',k<i);s.setAttribute('aria-hidden',k!==i)});
+  const s=slides[i];
+  $$('#dots button').forEach((b,k)=>b.setAttribute('aria-current',k===i));
+  $('#bar span').style.width=((i+1)/N*100)+'%';
+  $('#wt').textContent=s.dataset.title; $('#wn').textContent=`${i+1} / ${N}`;
+  document.body.dataset.dock=s.dataset.dock||'hero';
+  setBg(s.dataset.c);
+  orbs[2].style.transform=`translate(${(i%3-1)*14}vw,${(i%2?-1:1)*8}vh)`;
+  s.scrollTop=0;
+  if(history.replaceState) history.replaceState(null,'','#'+s.id);
+  View.mount(s.dataset.model?s:null).then(()=>{if(s.id==='tour'&&slides[cur]===s)Tour.enter()});
+  if(s.id==='thanks'||s.id==='title') Robot.hello();
+}
+const byId=id=>slides.findIndex(s=>s.id===id);
+function setBg(c){const [c1,c2]=(c||'#0a84ff,#5ef2c4').split(',');orbs[0].style.setProperty('--oc',c1);orbs[1].style.setProperty('--oc',c2)}
+$('#prev').onclick=()=>go(cur-1); $('#next').onclick=()=>go(cur+1);
+$('#dots').onclick=e=>{const b=e.target.closest('button'); if(b) go(+b.dataset.i)};
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]'); if(g) go(+g.dataset.go); const t=e.target.closest('[data-goto]'); if(t) go(byId(t.dataset.goto));});
+$('#fs').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}};
+addEventListener('keydown',e=>{
+  if(e.target.matches('input,textarea'))return;
+  if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();go(cur+1)}
+  else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();go(cur-1)}
+  else if(e.key==='Home')go(0); else if(e.key==='End')go(N-1);
+  else if(e.key==='f'||e.key==='F')$('#fs').click();
+});
+let sx=null;
+$('#deck').addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'&&!e.target.closest('canvas,input'))sx=[e.clientX,e.clientY]});
+$('#deck').addEventListener('pointerup',e=>{if(!sx)return;const dx=e.clientX-sx[0],dy=e.clientY-sx[1];sx=null;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.5)go(cur+(dx<0?1:-1))});
+addEventListener('hashchange',()=>{const k=byId(location.hash.slice(1)); if(k>=0)go(k)});
+
+/* ================= SHARED 3D HELPERS ================= */
+function mkRenderer(){const r=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});r.setPixelRatio(Math.min(devicePixelRatio,1.25));r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.05;r.outputColorSpace=THREE.SRGBColorSpace;r.domElement.__r=r;return r}
+function shadowTex(){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(0,0,0,.55)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);const t=new THREE.CanvasTexture(c);return t}
+const ptr={x:innerWidth*.3,y:innerHeight*.45,t:0};
+addEventListener('pointermove',e=>{ptr.x=e.clientX;ptr.y=e.clientY;ptr.t=performance.now()},{passive:true});
+
+/* ================= ROBOT ================= */
+const Robot=(()=>{
+  const wrap=$('#robot'), rr=mkRenderer(); wrap.prepend(rr.domElement);
+  const sc=new THREE.Scene(); sc.environment=new THREE.PMREMGenerator(rr).fromScene(new RoomEnvironment(),.04).texture;
+  const cam=new THREE.PerspectiveCamera(26,1,1,8000);
+  const key=new THREE.DirectionalLight(0xffffff,1.5);key.position.set(-400,600,700);sc.add(key);
+  const rim=new THREE.DirectionalLight(0x5ef2c4,2.2);rim.position.set(500,300,-500);sc.add(rim);
+  const rim2=new THREE.DirectionalLight(0xff9f43,.8);rim2.position.set(-600,150,-300);sc.add(rim2);
+  sc.add(new THREE.HemisphereLight(0xcfe0ff,0x0a0a14,.55));
+  const sh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:shadowTex(),transparent:true,depthWrite:false}));sh.rotation.x=-Math.PI/2;sc.add(sh);
+  const holder=new THREE.Group();holder.rotation.y=-.3;sc.add(holder);
+  const nd={}, base=[], morphs=[], ray=new THREE.Raycaster(), ndc=new THREE.Vector2();
+  let root=null,size=null,mixer=null,act=null,ready=false,W=0,H=0,proxy=null;
+  let talking=false,mouth=0,yaw=0,pitch=0,tickle=0,blinkT=2,blink=0,mood=null,moodT=0,hoverBot=false;
+  const tmp=new V3(),tmp2=new V3(),qa=new THREE.Quaternion(),X=new V3(1,0,0),Y=new V3(0,1,0),Z=new V3(0,0,1);
+  const ring=$('#ring'),lt=$('#lt');
+  async function load(){
+    try{
+      const r=await fetch('robot-model.txt'); const total=+r.headers.get('content-length')||6630144; const rd=r.body.getReader(); const parts=[]; let got=0;
+      for(;;){const {done,value}=await rd.read(); if(done)break; parts.push(value); got+=value.length; const p=Math.min(1,got/total); ring.style.strokeDashoffset=176*(1-p); lt.textContent=`Waking up the robot… ${(got/1048576).toFixed(1)} / ${(total/1048576).toFixed(1)} MB`;}
+      const txt=new Uint8Array(got); let o=0; for(const p of parts){txt.set(p,o);o+=p.length}
+      const bin=atob(new TextDecoder().decode(txt).trim()); const buf=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
+      new GLTFLoader().parse(buf.buffer,'',setup,err=>{lt.textContent='Could not load the robot model.';console.error(err)});
+    }catch(e){lt.textContent='Could not load the robot model.';console.error(e)}
+  }
+  function setup(gl){
+    root=gl.scene; const box=new THREE.Box3().setFromObject(root); size=box.getSize(new V3()); const c=box.getCenter(new V3());
+    root.position.set(-c.x,-box.min.y,-c.z); holder.add(root);
+    sh.scale.set(size.x*1.5,size.z*1.8,1); sh.position.y=size.y*.002;
+    for(const n of ['Drive','Swivel','Nod','Wave','Balance','Eye0','Eye2','Cheek0','Cheek2','Expression','Smile','Front','Rear']){const o=root.getObjectByName(n); if(o){nd[n]=o; base.push([o,o.position.clone(),o.quaternion.clone(),o.scale.clone()])}}
+    root.traverse(o=>{if(o.morphTargetInfluences){o.userData.mw=[...o.morphTargetInfluences];morphs.push(o)}});
+    if(gl.animations[0]){mixer=new THREE.AnimationMixer(root);act=mixer.clipAction(gl.animations[0]);act.setLoop(THREE.LoopOnce,1);}
+    { const bb=new THREE.Box3().setFromObject(holder); const pg=new THREE.Mesh(new THREE.BoxGeometry(...bb.getSize(new V3()).toArray()),new THREE.MeshBasicMaterial()); pg.visible=false; bb.getCenter(pg.position); sc.add(pg); proxy=pg; }
+    ready=true; fit(); $('#load').classList.add('gone'); hello();
+  }
+  function hello(){if(act&&!reduce){act.reset().play()}}
+  function fit(){
+    if(!size)return; const f=THREE.MathUtils.degToRad(cam.fov/2), a=cam.aspect;
+    const h=size.y*1.12, w=Math.max(size.x,size.z)*1.2;
+    const d=Math.max((h/2)/Math.tan(f),(w/2)/(Math.tan(f)*a));
+    cam.near=size.y*.02; cam.far=size.y*60; cam.updateProjectionMatrix();
+    cam.position.set(0,size.y*.5,d); cam.lookAt(0,size.y*.47,0);
+  }
+  function resize(){const w=wrap.clientWidth,h=wrap.clientHeight; if(w===W&&h===H)return; W=w;H=h; rr.setSize(w,h,false); cam.aspect=w/Math.max(1,h); cam.updateProjectionMatrix(); fit();}
+  function hit(cx,cy){if(!root)return false;const r=rr.domElement.getBoundingClientRect();ndc.set((cx-r.left)/r.width*2-1,-(cy-r.top)/r.height*2+1);ray.setFromCamera(ndc,cam);return proxy?ray.intersectObject(proxy,false).length>0:false}
+  rr.domElement.addEventListener('pointermove',e=>{const h=hit(e.clientX,e.clientY); if(h!==hoverBot){hoverBot=h;rr.domElement.style.cursor=h?'pointer':''}});
+  rr.domElement.addEventListener('click',e=>{if(hit(e.clientX,e.clientY))doTickle(e.clientX,e.clientY)});
+  const lines=['Hehe! That tickles!','Haha, stop it!','Beep boop — hehe!','I’m ticklish!','Again? Hahaha!'];let li=0;
+  const bubble=$('#bubble');let bubbleT=0;
+  function say(t,dur=1.8){bubble.textContent=t;bubble.classList.add('on');bubbleT=dur}
+  function doTickle(x,y){
+    tickle=1.7; say(lines[li++%lines.length]);
+    if(reduce)return;
+    const cols=['#5ef2c4','#ff9f43','#64d2ff','#fff','#bf5af2'];
+    for(let i=0;i<14;i++){const s=document.createElement('i');s.className='spark';const a=Math.random()*Math.PI*2,d=50+Math.random()*80;s.style.cssText=`left:${x-4}px;top:${y-4}px;background:${cols[i%5]};--x:${Math.cos(a)*d}px;--y:${Math.sin(a)*d-30}px`;document.body.appendChild(s);setTimeout(()=>s.remove(),950)}
+  }
+  function setMood(m){mood=m;moodT=3.2}
+  function frame(dt,t){
+    resize(); if(!ready){rr.render(sc,cam);return}
+    for(const [o,p,q,s] of base){o.position.copy(p);o.quaternion.copy(q);o.scale.copy(s)}
+    for(const o of morphs)o.morphTargetInfluences.splice(0,o.userData.mw.length,...o.userData.mw);
+    const playing=act&&act.isRunning(); if(playing)mixer.update(dt);
+    // where is the pointer, in the head's own frame?
+    let ty=0,tp=0;
+    const idle=performance.now()-ptr.t>5000;
+    if(nd.Swivel&&nd.Expression){
+      const r=rr.domElement.getBoundingClientRect();
+      ndc.set((ptr.x-r.left)/r.width*2-1,-(ptr.y-r.top)/r.height*2+1); ray.setFromCamera(ndc,cam);
+      nd.Expression.getWorldPosition(tmp); const target=ray.ray.at(cam.position.distanceTo(tmp)*.75,tmp2);
+      const par=nd.Swivel.parent; const eyeL=par.worldToLocal(tmp.clone()); const tL=par.worldToLocal(target.clone()); const d=tL.sub(eyeL);
+      ty=Math.atan2(d.x,d.z); tp=Math.atan2(-d.y,Math.hypot(d.x,d.z));
+      if(idle){ty=Math.sin(t*.35)*.35;tp=Math.sin(t*.5)*.08}
+    }
+    if(mood&&moodT>0){moodT-=dt; ty=mood.y??ty; tp=mood.p??tp; if(moodT<=0)mood=null}
+    if(talking){ty=-.45+Math.sin(t*1.1)*.1; tp=.04+Math.sin(t*4.5)*.06}
+    ty=THREE.MathUtils.clamp(ty,-.95,.95); tp=THREE.MathUtils.clamp(tp,-.4,.45);
+    const k=Math.min(1,dt*(playing?2:6)); yaw+=(ty-yaw)*k; pitch+=(tp-pitch)*k;
+    const w=playing?.35:1;
+    let shake=0; if(tickle>0){tickle-=dt; const env=Math.min(1,tickle/.4); shake=env;}
+    if(nd.Swivel)nd.Swivel.quaternion.multiply(qa.setFromAxisAngle(Y,yaw*w+Math.sin(t*26)*.12*shake));
+    if(nd.Nod)nd.Nod.quaternion.multiply(qa.setFromAxisAngle(X,pitch*w-.12*shake));
+    if(nd.Drive){nd.Drive.position.y+=Math.sin(t*2.2)*1.4+Math.abs(Math.sin(t*20))*6*shake; nd.Drive.quaternion.multiply(qa.setFromAxisAngle(Z,Math.sin(t*30)*.05*shake))}
+    const sway=Math.sin(t*1.6)*.04;
+    if(nd.Wave)nd.Wave.quaternion.multiply(qa.setFromAxisAngle(Z,-sway-(.6+Math.sin(t*18)*.35)*shake));
+    if(nd.Balance)nd.Balance.quaternion.multiply(qa.setFromAxisAngle(Z,sway+(.6+Math.sin(t*18+1)*.35)*shake));
+    const tk=(mood&&mood.talk)||talking;
+    const lv=levelFn?levelFn():-1; mouth+=((lv>=0?Math.min(1.5,lv*10):(tk?Math.abs(Math.sin(t*14)*Math.sin(t*5.3)):0))-mouth)*Math.min(1,dt*18);
+    if(nd.Smile)nd.Smile.scale.y*=1+mouth*1.1;
+    blinkT-=dt; if(blinkT<0){blink=.16;blinkT=2.5+Math.random()*3.5} if(blink>0)blink-=dt;
+    const eyeS=shake>0?.35:(blink>0?.12:1);
+    for(const e of ['Eye0','Eye2'])if(nd[e])nd[e].scale.y*=eyeS;
+    for(const c of ['Cheek0','Cheek2'])if(nd[c])nd[c].scale.multiplyScalar(1+shake*.8+(tk?Math.abs(Math.sin(t*7))*.3:0));
+    rr.render(sc,cam);
+    if(bubbleT>0){bubbleT-=dt; if(nd.Expression){nd.Expression.getWorldPosition(tmp);tmp.y+=size.y*.18;tmp.project(cam);const r=rr.domElement.getBoundingClientRect();bubble.style.left=(r.left+(tmp.x+1)/2*r.width-10)+'px';bubble.style.top=Math.max(84,r.top+(1-tmp.y)/2*r.height-6)+'px'} if(bubbleT<=0)bubble.classList.remove('on')}
+  }
+  function clone(){ if(!root)return null; const c=root.clone(true); for(const [o,p,q,s] of base){const k=c.getObjectByName(o.name); if(k){k.position.copy(p);k.quaternion.copy(q);k.scale.copy(s)}} c.position.set(0,0,0); const b=new THREE.Box3().setFromObject(c), ce=b.getCenter(new V3()); c.position.set(-ce.x,-b.min.y,-ce.z); return c; }
+  function talk(on){talking=on}
+  let levelFn=null; function setLevel(f){levelFn=f}
+  function isReady(){return ready}
+  load();
+  return {frame,hello,setMood,say,clone,talk,isReady,setLevel};
+})();
+
+/* ================= COMPONENT VIEWER ================= */
+const tip=$('#tip');
+const View=(()=>{
+  const r=mkRenderer(), sc=new THREE.Scene();
+  sc.environment=new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(),.04).texture;
+  const k=new THREE.DirectionalLight(0xffffff,1.3);k.position.set(3,8,6);sc.add(k);
+  const rim=new THREE.DirectionalLight(0x5ef2c4,1.2);rim.position.set(-6,3,-6);sc.add(rim);
+  const cam=new THREE.PerspectiveCamera(34,1,.05,400);
+  const oc=new OrbitControls(cam,r.domElement); oc.enableDamping=true; oc.enablePan=false; oc.autoRotate=!reduce; oc.autoRotateSpeed=1.2;
+  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:shadowTex(),transparent:true,depthWrite:false}));shadow.rotation.x=-Math.PI/2;sc.add(shadow);
+  const cache={}; let host=null,slide=null,m=null,lock=null,W=0,H=0,fonts=document.fonts?document.fonts.ready:Promise.resolve();
+  const ro=new ResizeObserver(()=>{W=0});
+  const st={pulse:1500,hl:null};
+  function spinBtn(){if(slide)slide.querySelectorAll('[data-act=spin]').forEach(b=>b.setAttribute('aria-pressed',oc.autoRotate))}
+  oc.addEventListener('start',()=>{oc.autoRotate=false;spinBtn()});
+  function fit(){
+    const b=new THREE.Box3().setFromObject(m.g), s=b.getBoundingSphere(new THREE.Sphere()), c=s.center, rad=s.radius;
+    const dir=new V3(...(m.view||[.5,.6,1])).normalize();
+    const f=THREE.MathUtils.degToRad(cam.fov/2); const d=rad/Math.sin(f)*(cam.aspect<1?1/cam.aspect:1)*.97;
+    cam.position.copy(c).addScaledVector(dir,d); oc.target.copy(c); oc.minDistance=rad*1.1; oc.maxDistance=d*2.4; oc.update();
+    shadow.position.set(c.x,b.min.y-.02,c.z); shadow.scale.set(rad*2.4,rad*2.4,1);
+  }
+  async function mount(s){
+    slide=s; host=s?s.querySelector('.stage3d'):null; ro.disconnect(); hideTip();
+    if(!host)return; await fonts; if(slide!==s)return;
+    host.prepend(r.domElement); ro.observe(host); W=0;
+    lock=null; setModel(s.dataset.model); highlight(null); s.querySelectorAll('#legend button').forEach(b=>b.setAttribute('aria-pressed','false'));
+  }
+  function setModel(name){ if(m&&m.name===name&&!m.empty)return; if(m)sc.remove(m.g); let nm=cache[name]; if(!nm){nm=Object.assign(B[name](),{name}); if(!nm.empty)cache[name]=nm;} m=nm; sc.add(m.g); m.g.scale.setScalar(1); W=0; resize(); fit(); m.g.scale.setScalar(.8); m.enter=reduce?1:0; }
+  function setLock(keys){ lock=keys||null; highlight(null); }
+  function resize(){if(!host)return;const w=host.clientWidth,h=host.clientHeight;if(w===W&&h===H)return;W=w;H=h;r.setSize(w,h,false);cam.aspect=w/Math.max(1,h);cam.updateProjectionMatrix()}
+  function highlight(keys){
+    keys=keys||lock; st.hl=keys;
+    if(!m)return;
+    for(const [key,e] of Object.entries(m.pins)){
+      const on=keys&&keys.includes(key);
+      e.mats.forEach(mt=>mt.emissiveIntensity=on?(e.hi||1.1):(keys?.04:(e.lo??.22)));
+      e.labs.forEach(l=>{l.material.opacity=keys&&!on?.18:1;l.scale.copy(l.userData.s).multiplyScalar(on?1.25:1)});
+    }
+    if(slide)slide.querySelectorAll('.pmr[data-pin]').forEach(tr=>tr.classList.toggle('hot',!!keys&&tr.dataset.pin.split(' ').some(p=>keys.includes(p))));
+  }
+  // pointer over pins
+  const ray=new THREE.Raycaster(),nv=new THREE.Vector2(); let hk=null;
+  function hideTip(){tip.classList.remove('on');hk=null}
+  r.domElement.addEventListener('pointermove',e=>{
+    if(!m||e.buttons)return; const b=r.domElement.getBoundingClientRect(); nv.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1); ray.setFromCamera(nv,cam);
+    const h=ray.intersectObjects(m.hits,false)[0]; const key=h?h.object.userData.key:null;
+    if(key!==hk){hk=key; highlight(key?[key]:null)}
+    if(key){tip.innerHTML=m.pins[key].tip;tip.style.left=Math.min(innerWidth-300,e.clientX+16)+'px';tip.style.top=(e.clientY+16)+'px';tip.classList.add('on');r.domElement.style.cursor='help'}else{tip.classList.remove('on');r.domElement.style.cursor=''}
+  });
+  r.domElement.addEventListener('pointerleave',()=>{hideTip();highlight(null)});
+  // table rows + toolbar + legend
+  document.addEventListener('pointerover',e=>{const tr=e.target.closest('.pmr[data-pin]'); if(tr&&slide&&slide.contains(tr))highlight(tr.dataset.pin.split(' '))});
+  document.addEventListener('pointerout',e=>{const tr=e.target.closest('.pmr[data-pin]'); if(tr&&!tr.contains(e.relatedTarget))highlight(null)});
+  document.addEventListener('click',e=>{
+    const v=e.target.closest('.stage3d [data-v]'); if(v){const st=v.closest('.stage3d');st.classList.toggle('show-photo',v.dataset.v==='photo');st.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b===v));}
+    const a=e.target.closest('.stage3d [data-act]'); if(a){if(a.dataset.act==='spin'){oc.autoRotate=!oc.autoRotate;spinBtn()}else if(m)fit()}
+    const g=e.target.closest('#legend button'); if(g){const on=g.getAttribute('aria-pressed')!=='true';$$('#legend button').forEach(b=>b.setAttribute('aria-pressed',b===g&&on));lock=on?GROUPS[g.dataset.grp]:null;highlight(null)}
+  });
+  function frame(dt,t){
+    if(!host||host.classList.contains('show-photo'))return;
+    if(m&&m.empty&&Robot.isReady()){const n=m.name;sc.remove(m.g);m=null;setModel(n)}
+    resize(); oc.update(); if(m&&m.enter<1){m.enter=Math.min(1,m.enter+dt*2.4);m.g.scale.setScalar(.8+.2*(1-(1-m.enter)**3))} if(m&&m.update)m.update(t,dt,st);
+    if(m)for(const e of Object.values(m.pins))if(st.hl&&e.pulse!==false&&st.hl.includes(Object.keys(m.pins).find(k=>m.pins[k]===e)))e.mats.forEach(mt=>mt.emissiveIntensity=(e.hi||1.1)*(.75+Math.sin(t*6)*.25));
+    r.render(sc,cam);
+  }
+  return {mount,frame,st,setModel,lock:setLock};
+})();
+
+/* ---------- builders ---------- */
+const STD=(color,o={})=>new THREE.MeshStandardMaterial({color,roughness:o.r??.5,metalness:o.m??0,...(o.x||{})});
+const MAT={blue:STD('#1c56b8',{r:.55}),blk:STD('#14161c',{r:.6}),grn:STD('#17834f',{r:.55}),pur:STD('#2a1f4a',{r:.5}),silver:STD('#dfe3ea',{r:.22,m:.95}),gold:STD('#e7b85c',{r:.28,m:1}),black:STD('#0b0c10',{r:.55}),white:STD('#f4f4f2',{r:.45}),dark:STD('#202228',{r:.8}),navy:STD('#13306e',{r:.55})};
+const mesh=(g,mt,p)=>{const o=new THREE.Mesh(g,mt);if(p)o.position.set(...p);return o};
+const rbox=(w,h,d,mt,p,rad=.04)=>mesh(new RoundedBoxGeometry(w,h,d,2,Math.min(rad,w/2.1,h/2.1,d/2.1)),mt,p);
+const cyl=(r1,h,mt,p,r2=r1,seg=32)=>mesh(new THREE.CylinderGeometry(r1,r2,h,seg),mt,p);
+function label(text,color,h=.34){
+  const c=document.createElement('canvas'),x=c.getContext('2d'),f=56,font=`600 ${f}px Inter,-apple-system,sans-serif`;x.font=font;
+  const w=Math.ceil(x.measureText(text).width)+f*1.5; c.width=w; c.height=Math.round(f*1.6);
+  x.font=font; x.fillStyle='rgba(14,16,24,.88)'; x.strokeStyle=color; x.lineWidth=4;
+  const R=c.height/2-3; x.beginPath(); x.roundRect(2,2,w-4,c.height-4,R); x.fill(); x.stroke();
+  x.fillStyle=color; x.beginPath(); x.arc(f*.55,c.height/2,f*.16,0,7); x.fill();
+  x.fillStyle='#fff'; x.textBaseline='middle'; x.fillText(text,f*.88,c.height/2+2);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4;
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true})); s.renderOrder=10;
+  s.scale.set(h*c.width/c.height,h,1); s.userData.s=s.scale.clone(); return s;
+}
+function newM(view){return {g:new THREE.Group(),pins:{},hits:[],view}}
+function reg(m,key,{mats=[],lab=null,tip='',hits=[],hi,lo,pulse}={}){const e=m.pins[key]||(m.pins[key]={mats:[],labs:[],tip,hi,lo,pulse});e.mats.push(...mats);if(lab)e.labs.push(lab);if(tip)e.tip=tip;hits.forEach(h=>{h.userData.key=key;m.hits.push(h)});return e}
+// header pin: pos in group space, pointing along dir
+function pin(m,{key,pos,dir=[0,1,0],color,text,tip,lp,len=.62,ls=.3,housing=true}){
+  const d=new V3(...dir).normalize(), g=new THREE.Group(); g.position.copy(pos); g.quaternion.setFromUnitVectors(new V3(0,1,0),d);
+  const b=rbox(.3,.24,.3,MAT.black,[0,.12,0],.03); g.add(b);
+  const p=cyl(.035,len,MAT.gold,[0,len/2,0],.035,8); g.add(p);
+  const hits=[b,p], mats=[];
+  if(color&&housing){const mt=STD(color,{r:.35,x:{emissive:new THREE.Color(color),emissiveIntensity:.22}});const h=rbox(.28,.62,.28,mt,[0,len+.12,0],.05);g.add(h);hits.push(h);mats.push(mt)}
+  m.g.add(g);
+  let lab=null; if(text!==false){lab=label(text||key,color||C.free,ls);lab.position.copy(lp?new V3(...lp):pos.clone().addScaledVector(d,len+(housing&&color?.95:.45)));m.g.add(lab)}
+  reg(m,key,{mats,lab,tip,hits});
+}
+const GROUPS={servo:['GPIO16','GPIO17','GPIO32','GPIO33'],oled:['GPIO18','GPIO23','GPIO27','GPIO26','GPIO25'],mic:['GPIO4','GPIO19','GPIO35'],us:['GPIO14','GPIO34'],alt:['GPIO21','GPIO22'],avoid:['GPIO0','GPIO2','GPIO5','GPIO12','GPIO15','GPIO6','GPIO7','GPIO8','GPIO9','GPIO10','GPIO11','TX','RX']};
+const ESP={
+  GPIO16:['servo','<b>GPIO16 → servo 0 · head pan</b><br>PWM output, 50 Hz. Free on WROOM (used by PSRAM on WROVER).'],
+  GPIO17:['servo','<b>GPIO17 → servo 1 · head tilt</b><br>PWM output, 50 Hz.'],
+  GPIO32:['servo','<b>GPIO32 → servo 2 · left shoulder</b><br>PWM output. No boot role, ADC unused.'],
+  GPIO33:['servo','<b>GPIO33 → servo 3 · right shoulder</b><br>PWM output.'],
+  GPIO18:['oled','<b>GPIO18 → OLED D0 / CLK</b><br>Native VSPI clock.'],
+  GPIO23:['oled','<b>GPIO23 → OLED D1 / MOSI</b><br>Native VSPI data out.'],
+  GPIO27:['oled','<b>GPIO27 → OLED CS</b><br>Chip select, keeps off strapping GPIO5.'],
+  GPIO26:['oled','<b>GPIO26 → OLED DC</b><br>Command / data select.'],
+  GPIO25:['oled','<b>GPIO25 → OLED RES</b><br>Display reset.'],
+  GPIO4:['mic','<b>GPIO4 → INMP441 SCK / BCLK</b><br>I²S bit clock out.'],
+  GPIO19:['mic','<b>GPIO19 → INMP441 WS</b><br>I²S word select. Free because the OLED needs no MISO.'],
+  GPIO35:['mic','<b>GPIO35 ← INMP441 SD</b><br>Input-only pin: audio data comes in.'],
+  GPIO14:['us','<b>GPIO14 → HC-SR04 TRIG</b><br>Digital output trigger pulse.'],
+  GPIO34:['us','<b>GPIO34 ← HC-SR04 ECHO</b><br>Input-only, through the 2.2 kΩ / 3.3 kΩ divider (≈ 3.0 V).'],
+  '3V3':['pwr','<b>3V3 out</b><br>Powers the INMP441 and the 3.3 V OLED.'],
+  GND:['gnd','<b>GND</b><br>Common ground with every supply.'],
+  GPIO21:['alt','<b>GPIO21 · I²C SDA</b><br>Used only if an I²C OLED is fitted.'],
+  GPIO22:['alt','<b>GPIO22 · I²C SCL</b><br>Used only if an I²C OLED is fitted.'],
+  '5V':['avoid','<b>5V / VIN</b><br>Stays open — the DevKit runs on laptop USB.'],
+  EN:['avoid','<b>EN</b><br>Reset line for the chip.'],
+  TX:['avoid','<b>TX · GPIO1</b><br>UART0 — kept free for USB serial to the laptop.'],
+  RX:['avoid','<b>RX · GPIO3</b><br>UART0 — kept free for USB serial to the laptop.'],
+  GPIO36:['free','<b>GPIO36 (VP)</b><br>Input-only, unused.'],GPIO39:['free','<b>GPIO39 (VN)</b><br>Input-only, unused.'],GPIO13:['free','<b>GPIO13</b><br>Free in this revision.']
+};
+for(const n of [0,2,5,12,15])ESP['GPIO'+n]=['avoid',`<b>GPIO${n}</b><br>Boot strapping pin — avoided so the board always boots cleanly.`];
+for(const n of [6,7,8,9,10,11])ESP['GPIO'+n]=['avoid',`<b>GPIO${n}</b><br>Wired to the module's SPI flash — never use.`];
+const USED=new Set(['servo','oled','mic','us','pwr','gnd']);
+
+const B={
+robot(){ const m=newM([.15,.25,1]); const c=Robot.clone(); if(c){ m.g.add(c); } else { m.empty=true; } return m; },
+cam(){
+  const m=newM([.4,.25,1]);
+  m.g.add(rbox(2.7,4.0,.16,MAT.blk,[0,0,0],.1));
+  for(let i=0;i<5;i++)m.g.add(rbox(i%2?.08:1.7,i%2?.22:.06,.02,MAT.gold,[i%2?(i===1?.81:-.81):0,-1.72+i*.1,.09]));
+  m.g.add(rbox(1.5,1.5,.18,MAT.silver,[-.5,.35,.17],.05));
+  const cm=STD('#16171c',{r:.4,x:{emissive:new THREE.Color('#ffd60a'),emissiveIntensity:0}});
+  const body=rbox(.9,.9,.5,cm,[-.45,1.15,.52],.06);m.g.add(body);
+  const lens=mesh(new THREE.CylinderGeometry(.33,.38,.42,40).rotateX(Math.PI/2),cm,[-.45,1.15,.98]);m.g.add(lens);
+  m.g.add(mesh(new THREE.CylinderGeometry(.21,.21,.02,40).rotateX(Math.PI/2),STD('#1d3b6e',{r:.05,m:.9}),[-.45,1.15,1.2]));
+  m.g.add(rbox(.5,1.1,.03,STD('#d98a1c',{r:.5}),[-.1,.45,.3],.01));
+  m.g.add(rbox(1.3,.35,.2,MAT.dark,[.35,-.2,.18]));
+  m.g.add(rbox(.32,.32,.12,MAT.white,[.95,-1.05,.14]));
+  { const l=label('OV2640','#ffd60a',.3); l.position.set(-.45,2.0,1.0); m.g.add(l); reg(m,'CAM',{mats:[cm],lab:l,tip:'<b>OV2640 camera</b><br>Image sensor on the CAM board, joined by a flat ribbon cable. Driven by the CAM’s own ESP32 — no DevKit GPIO.',hits:[body,lens],hi:.6,lo:0}); }
+  const L=['5V','GND','IO12','IO13','IO15','IO14','IO2','IO4'], R=['3V3','IO16','IO0','GND','VCC','U0R','U0T','GND'];
+  const U={'5V':[C.pwr,'<b>5V</b><br>Power in from the FTDI VCC.'],GND:[C.gnd,'<b>GND</b><br>Common ground.'],U0R:[C.alt,'<b>U0R · GPIO3</b><br>UART0 receive — code and data come in.'],U0T:[C.alt,'<b>U0T · GPIO1</b><br>UART0 transmit — serial messages go out.'],IO0:[C.servo,'<b>IO0</b><br>Held LOW during reset to enter flash mode.']};
+  const side=(arr,x)=>arr.forEach((nm,i)=>{const u=U[nm];const y=1.4-i*.4;pin(m,{key:nm,pos:new V3(x,y,-.08),dir:[0,0,-1],color:u?u[0]:null,text:nm,tip:u?u[1]:`<b>${nm}</b><br>Not used in this project.`,ls:.26,lp:[x+(x<0?-1:1)*(u?1.05:.85),y,-.5]});if(!u)m.pins[nm].lo=0;});
+  side(L,-1.15); side(R,1.15);
+  return m;
+},
+ftdi(){
+  const m=newM([.35,1.1,1]);
+  m.g.add(rbox(3.6,.16,2.0,STD('#d8262b',{r:.5}),[0,0,0],.08));
+  const usb=rbox(.9,.45,.8,MAT.silver,[1.55,.3,0],.06);m.g.add(usb);
+  m.g.add(rbox(.9,.12,.6,MAT.black,[.1,.14,0]));
+  for(const [x,z,c] of[[.85,-.6,'#ffcc00'],[.85,.6,'#ffcc00']])m.g.add(rbox(.16,.08,.12,STD(c,{x:{emissive:new THREE.Color(c),emissiveIntensity:1.4}}),[x,.13,z]));
+  { const l=label('Mini USB → laptop','#64d2ff',.28); l.position.set(1.55,1.0,0); m.g.add(l); reg(m,'USB',{lab:l,tip:'<b>Mini USB</b><br>To the laptop: power, upload and serial monitor.',hits:[usb]}); }
+  // voltage jumper
+  const jm=STD('#ffd60a',{r:.4,x:{emissive:new THREE.Color('#ffd60a'),emissiveIntensity:.2}});
+  for(const z of[-.25,0,.25])m.g.add(cyl(.035,.45,MAT.gold,[-.65,.3,z],.035,8));
+  const jc=rbox(.28,.35,.55,jm,[-.65,.42,-.12],.04);m.g.add(jc);
+  { const l=label('3.3V / 5V jumper','#ffd60a',.26); l.position.set(-.65,1.05,-.12); m.g.add(l); reg(m,'JMP',{mats:[jm],lab:l,tip:'<b>Voltage jumper</b><br>Selects 3.3 V or 5 V on VCC.',hits:[jc],lo:.2}); }
+  const P=[['DTR',null,'<b>DTR</b><br>Not used.'],['RX',C.alt,'<b>RX ← CAM U0T (GPIO1)</b><br>Receives the CAM’s serial messages.'],['TX',C.alt,'<b>TX → CAM U0R (GPIO3)</b><br>Sends code and data to the CAM.'],['VCC',C.pwr,'<b>VCC → CAM 5V</b><br>Power, when the jumper is set to 5 V.'],['CTS',null,'<b>CTS</b><br>Not used.'],['GND',C.gnd,'<b>GND → CAM GND</b><br>Shared reference.']];
+  P.forEach(([k,col,tp],i)=>{const z=-.75+i*.3;pin(m,{key:k,pos:new V3(-1.75,.08,z),dir:[-1,0,0],color:col,text:k,tip:tp,ls:.26,lp:[-2.95-(i%2)*.7,.35,z]});if(!col)m.pins[k].lo=0;});
+  return m;
+},
+battery(){
+  const m=newM([.25,.9,1]);
+  const zs=[-1.9,0,1.9];
+  zs.forEach((z,i)=>{const wrap=STD('#1f8f4e',{r:.35,m:.1});m.g.add(mesh(new THREE.CylinderGeometry(.9,.9,6.5,48).rotateZ(Math.PI/2),wrap,[0,.9,z]));for(const x of[-3.28,3.28])m.g.add(mesh(new THREE.CylinderGeometry(.84,.84,.08,40).rotateZ(Math.PI/2),MAT.silver,[x,.9,z]));m.g.add(mesh(new THREE.CylinderGeometry(.3,.3,.12,24).rotateZ(Math.PI/2),MAT.silver,[i%2? 3.36:-3.36,.9,z]));const l=label('3.7 V','#30d158',.55);l.position.set(0,2.3,z);m.g.add(l);});
+  m.g.add(rbox(.06,.7,2.5,MAT.silver,[3.36,.9,-.95],.02));
+  m.g.add(rbox(.06,.7,2.5,MAT.silver,[-3.36,.9,.95],.02));
+  const lead=(key,pts,col,txt,lp,tip)=>{const mt=STD(col,{r:.5,x:{emissive:new THREE.Color(col),emissiveIntensity:.15}});const t=mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new V3(...p))),30,.09,10),mt);m.g.add(t);const end=pts[pts.length-1];const c=rbox(.45,.3,.3,mt,end,.05);m.g.add(c);const l=label(txt,col,.55);l.position.set(...lp);m.g.add(l);reg(m,key,{mats:[mt],lab:l,tip,hits:[t,c],hi:.7,lo:.15});};
+  lead('+',[[-3.4,.9,-1.9],[-4.2,1.0,-2.2],[-5.0,.6,-2.0],[-5.6,.3,-1.3]],'#ff453a','+ 12.6 V full',[-5.9,1.6,-1.3],'<b>Pack +</b><br>To the LM2596 IN+, through the fuse and switch.');
+  lead('-',[[3.4,.9,1.9],[4.2,1.0,2.2],[5.0,.6,2.0],[5.6,.3,1.3]],'#3a3a40','−  common GND',[5.9,1.6,1.3],'<b>Pack −</b><br>To the LM2596 IN− — the common ground.');
+  m.update=t=>{const k=(Math.sin(t*2)+1)/2;for(const key of['+','-'])if(!(View.st.hl&&View.st.hl.includes(key)))m.pins[key].mats.forEach(mt=>mt.emissiveIntensity=.1+k*.2)};
+  return m;
+},
+esp32(){
+  const m=newM([.0,1.5,1.05]);
+  const Lc=['3V3','EN','36','39','34','35','32','33','25','26','27','14','12','GND','13','9','10','11','5V'];
+  const Rc=['GND','23','22','TX','RX','21','GND','19','18','5','17','16','4','0','2','15','8','7','6'];
+  const p=.5, n=19, L=n*p, z0=-L/2+p/2;
+  m.g.add(rbox(6,.18,L+2.4,MAT.blk,[0,0,.2],.12));
+  m.g.add(rbox(3.6,.12,1.3,MAT.blk,[0,.15,-L/2-.4],.05));
+  for(let i=0;i<5;i++)m.g.add(rbox(i%2?.12:2.6,.02,i%2?.3:.08,MAT.gold,[i%2?(i===1?1.25:-1.25):0,.22,-L/2-.75+i*.14]));
+  m.g.add(rbox(3.4,.4,3.1,MAT.silver,[0,.35,-L/2+1.65],.08));
+  m.g.add(rbox(1.1,.45,.85,MAT.silver,[0,.3,L/2+1.25],.08));
+  m.g.add(rbox(.5,.25,.5,MAT.dark,[-1.2,.2,L/2+.6]));m.g.add(rbox(.5,.25,.5,MAT.dark,[1.2,.2,L/2+.6]));
+  m.g.add(rbox(.8,.12,.8,MAT.black,[0,.15,L/2-1.2]));
+  const led=mesh(new THREE.BoxGeometry(.18,.08,.12),STD('#ff3b30',{x:{emissive:new THREE.Color('#ff3b30'),emissiveIntensity:2}}),[.9,.14,L/2-.4]);m.g.add(led);
+  const side=(arr,x)=>arr.forEach((nm,i)=>{
+    const key=/^\d+$/.test(nm)?'GPIO'+nm:nm; const [grp,tipText]=ESP[key]||['free',`<b>${nm}</b>`];
+    const used=USED.has(grp)||grp==='alt'; const col=C[grp];
+    const out=x<0?-1:1;
+    pin(m,{key,pos:new V3(x,.09,z0+i*p),color:used?col:null,housing:used&&grp!=='alt',text:nm,tip:tipText,ls:.4,lp:[x+out*(used?1.35:1.1),used?.85:.55,z0+i*p]});
+    const e=m.pins[key]; e.labs[e.labs.length-1].material.color.set(used?'#fff':'#c7c7cc'); if(!used)e.lo=0;
+  });
+  side(Lc,-2.6); side(Rc,2.6);
+  for(const k of ['GPIO21','GPIO22','TX','RX','GPIO0','GPIO2','GPIO5','GPIO12','GPIO15','GPIO6','GPIO7','GPIO8','GPIO9','GPIO10','GPIO11','5V','EN','GPIO13','GPIO36','GPIO39'])if(m.pins[k])m.pins[k].pulse=false;
+  { const cl=label('ESP32-WROOM-32','#5ef2c4',.42); cl.position.set(0,1.1,-L/2+1.65); m.g.add(cl); }
+  return m;
+},
+servos(){
+  const m=newM([.55,.85,1]); m.horns=[];
+  const defs=[['GPIO16','Head pan',-2.6,-2.1],['GPIO17','Head tilt',2.6,-2.1],['GPIO32','Left shoulder',-2.6,2.1],['GPIO33','Right shoulder',2.6,2.1]];
+  const wireC=['#6b3d22','#e0302a','#ff8a1a'];
+  defs.forEach(([key,nm,x,z],i)=>{
+    const s=new THREE.Group(); s.position.set(x,0,z); m.g.add(s);
+    const bm=STD('#2a2770',{r:.42,m:.15,x:{emissive:new THREE.Color(C.servo),emissiveIntensity:0}});
+    const body=rbox(2.3,2.2,1.2,bm,[0,1.1,0],.1); s.add(body);
+    s.add(rbox(3.3,.2,1.2,bm,[0,1.62,0],.06));
+    s.add(cyl(.55,.35,bm,[.55,2.37,0]));
+    s.add(cyl(.17,.3,MAT.white,[.55,2.66,0],.17,16));
+    const horn=new THREE.Group(); horn.position.set(.55,2.8,0); s.add(horn);
+    horn.add(rbox(2.4,.12,.42,MAT.white,[0,0,0],.05)); horn.add(cyl(.3,.14,MAT.white,[0,0,0]));
+    for(const hx of[-.9,-.6,.6,.9])horn.add(cyl(.05,.14,MAT.dark,[hx,.02,0],.05,8));
+    wireC.forEach((c,j)=>{const zz=(j-1)*.13;const curve=new THREE.CatmullRomCurve3([new V3(-1.15,.35,zz),new V3(-1.6,.25,zz),new V3(-1.9,.12,zz+.2*(x<0?1:-1)),new V3(-2.1,.08,zz+.4*(x<0?1:-1))]);s.add(mesh(new THREE.TubeGeometry(curve,20,.06,8),STD(c,{r:.6})))});
+    s.add(rbox(.3,.2,.5,MAT.black,[-2.2,.1,(x<0?.4:-.4)]));
+    const lab=label(`${key} · ${nm}`,C.servo,.36); lab.position.set(x,3.65,z); m.g.add(lab);
+    reg(m,key,{mats:[bm],lab,tip:`<b>${key} → ${nm}</b><br>servo ${i} · PWM 50 Hz · centre 1,500 µs`,hits:[body],hi:.45,lo:0});
+    m.horns.push({h:horn,key,i});
+  });
+  m.update=(t,dt,st)=>{const a=(st.pulse-1500)/500*.85; m.horns.forEach(o=>{const on=st.hl&&st.hl.includes(o.key); const tgt=a+(on?Math.sin(t*3)*.7:0); o.h.rotation.y+=(tgt-o.h.rotation.y)*Math.min(1,dt*8)})};
+  return m;
+},
+oled(){
+  const m=newM([.25,.2,1]);
+  m.g.add(rbox(5.6,4.4,.16,MAT.navy,[0,0,0],.1));
+  m.g.add(rbox(5.1,3.0,.14,MAT.black,[0,-.35,.14],.06));
+  const c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d');const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+  const scr=mesh(new THREE.PlaneGeometry(4.6,2.3),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}),[0,-.35,.215]);m.g.add(scr);
+  for(const [hx,hy] of [[-2.45,1.85],[2.45,1.85],[-2.45,-1.85],[2.45,-1.85]])m.g.add(mesh(new THREE.CylinderGeometry(.2,.2,.2,20).rotateX(Math.PI/2),MAT.dark,[hx,hy,0]));
+  const pins=[['GND','GND',C.gnd,'<b>GND</b><br>Common ground.'],['VCC','VCC',C.pwr,'<b>VCC ← 3V3</b><br>Verified 3.3 V from the DevKit.'],['D0','D0',C.oled,'<b>D0 / CLK ← GPIO18</b><br>Native VSPI clock.'],['D1','D1',C.oled,'<b>D1 / MOSI ← GPIO23</b><br>Native VSPI data.'],['RES','RES',C.oled,'<b>RES ← GPIO25</b><br>Reset pulse at start-up.'],['DC','DC',C.oled,'<b>DC ← GPIO26</b><br>Command or pixel data.'],['CS','CS',C.oled,'<b>CS ← GPIO27</b><br>Chip select.']];
+  pins.forEach(([key,t,col,tp],i)=>{const px=-1.65+i*.55;pin(m,{key,pos:new V3(px,2.2,0),color:col,text:t,tip:tp,ls:.3,lp:[px,3.75+(i%2)*.48,0]})});
+  let bl=0,nb=1.5,look=0;
+  m.update=(t,dt)=>{nb-=dt;if(nb<0){bl=.18;nb=2+Math.random()*2.5}if(bl>0)bl-=dt;look=Math.sin(t*.8)*26;
+    x.fillStyle='#000';x.fillRect(0,0,512,256);x.fillStyle='#d9f1ff';x.shadowColor='#7fd3ff';x.shadowBlur=18;
+    const h=bl>0?14:110;for(const cx of[160,352]){x.beginPath();x.roundRect(cx-52+look,128-h/2,104,h,26);x.fill()}
+    x.shadowBlur=0;x.fillStyle='rgba(217,241,255,.7)';x.font='600 22px Inter,sans-serif';x.fillText('IDLE',18,238);tex.needsUpdate=true};
+  return m;
+},
+mic(){
+  const m=newM([.3,.25,1]);
+  m.g.add(mesh(new THREE.CylinderGeometry(1.35,1.35,.12,64).rotateX(Math.PI/2),MAT.pur,[0,0,0]));
+  m.g.add(rbox(.62,.48,.14,MAT.silver,[0,0,.12],.04));
+  m.g.add(mesh(new THREE.CylinderGeometry(.08,.08,.02,16).rotateX(Math.PI/2),MAT.black,[0,0,.2]));
+  for(const [a,b] of[[-.75,.05],[.75,.08],[.45,-.35]])m.g.add(rbox(.18,.1,.08,MAT.dark,[a,b,.09]));
+  const ringC=['#ff3fa4','#ff9f0a','#30d158','#0a84ff','#ff453a','#64d2ff'];
+  const P=[['LR','L/R',C.gnd,-.55,.78,'<b>L/R → GND</b><br>Selects the left channel.'],['WS','WS',C.mic,0,.78,'<b>WS ← GPIO19</b><br>I²S word select from the ESP32.'],['SCK','SCK',C.mic,.55,.78,'<b>SCK / BCLK ← GPIO4</b><br>I²S bit clock from the ESP32.'],['GND','GND',C.gnd,-.55,-.78,'<b>GND</b><br>Common ground.'],['VDD','VDD',C.pwr,0,-.78,'<b>VDD ← 3V3</b><br>3.3 V supply.'],['SD','SD',C.mic,.55,-.78,'<b>SD → GPIO35</b><br>Audio data out, into an input-only pin.']];
+  P.forEach(([key,t,col,px,py,tp],i)=>{m.g.add(mesh(new THREE.TorusGeometry(.15,.045,8,24),STD(ringC[i],{r:.4}),[px,py,.07]));pin(m,{key,pos:new V3(px,py,-.06),dir:[0,0,-1],color:col,text:t,tip:tp,ls:.28,lp:[px,py>0?1.85:-1.85,.3]})});
+  const rings=[];for(let i=0;i<4;i++){const r=mesh(new THREE.RingGeometry(.9,.98,64),new THREE.MeshBasicMaterial({color:C.mic,transparent:true,side:THREE.DoubleSide,depthWrite:false}));m.g.add(r);rings.push(r)}
+  m.update=t=>rings.forEach((r,i)=>{const f=((t*.45+i/4)%1);r.position.set(0,0,2.6-f*2.4);r.scale.setScalar(1.45-f*1.05);r.material.opacity=Math.sin(f*Math.PI)*.7});
+  return m;
+},
+us(){
+  const m=newM([.35,.25,1]);
+  m.g.add(rbox(4.5,2.0,.16,MAT.blue,[0,0,0],.06));
+  for(const sx of[-1.25,1.25]){m.g.add(mesh(new THREE.CylinderGeometry(.82,.82,1.25,48).rotateX(Math.PI/2),MAT.silver,[sx,.05,.7]));m.g.add(mesh(new THREE.CylinderGeometry(.72,.72,.03,48).rotateX(Math.PI/2),STD('#2b2d33',{r:.95}),[sx,.05,1.33]));m.g.add(mesh(new THREE.TorusGeometry(.77,.04,8,48),MAT.silver,[sx,.05,1.33]))}
+  m.g.add(mesh(new THREE.CapsuleGeometry(.14,.45,6,16).rotateZ(Math.PI/2),MAT.silver,[0,.62,.16]));
+  const P=[['VCC',C.pwr,'<b>VCC ← 5 V</b><br>From the LM2596 accessory rail.'],['TRIG',C.us,'<b>TRIG ← GPIO14</b><br>Short trigger pulse from the ESP32.'],['ECHO',C.us,'<b>ECHO → divider → GPIO34</b><br>5 V pulse scaled to ≈ 3.0 V for an input-only pin.'],['GND',C.gnd,'<b>GND</b><br>Common ground.']];
+  P.forEach(([key,col,tp],i)=>{const px=-.675+i*.45;pin(m,{key,pos:new V3(px,-1.0,0),dir:[0,-1,0],color:col,text:key,tip:tp,ls:.3,lp:[px,-2.15-(i%2)*.46,0]})});
+  const rings=[];for(let i=0;i<4;i++){const r=mesh(new THREE.RingGeometry(.7,.78,64),new THREE.MeshBasicMaterial({color:C.us,transparent:true,side:THREE.DoubleSide,depthWrite:false}));m.g.add(r);rings.push(r)}
+  m.update=t=>rings.forEach((r,i)=>{const f=((t*.5+i/4)%1);r.position.set(-1.25,.05,1.4+f*3);r.scale.setScalar(1+f*1.1);r.material.opacity=(1-f)*.85});
+  return m;
+},
+buck(){
+  const m=newM([.35,1,.9]);
+  m.g.add(rbox(4.4,.16,2.2,MAT.blue,[0,0,0],.06));
+  m.g.add(cyl(.62,.78,STD('#2a2b30',{r:.7}),[.55,.47,.15]));
+  m.g.add(cyl(.5,.02,STD('#3a3c42',{r:.9}),[.55,.87,.15]));
+  m.g.add(rbox(.95,.85,.95,STD('#2d6fe0',{r:.45}),[-.15,.5,-.6],.06));
+  m.g.add(cyl(.2,.08,MAT.gold,[-.15,.96,-.6],.2,16));
+  for(const cx of[-1.55,1.55]){m.g.add(cyl(.4,.85,STD('#1b1c21',{r:.4}),[cx,.5,.35]));m.g.add(cyl(.38,.03,MAT.silver,[cx,.94,.35]))}
+  m.g.add(rbox(.95,.28,.8,MAT.black,[-.65,.22,.45]));
+  m.g.add(rbox(.5,.2,.35,MAT.black,[1.05,.18,-.7]));
+  const P=[['IN+',-1.95,-.78,C.pwr,'<b>IN+</b><br>From the protected DC source, after fuse and switch.'],['IN-',-1.95,.78,C.gnd,'<b>IN−</b><br>Source return → common ground.'],['OUT+',1.95,-.78,C.pwr,'<b>OUT+ · 5.0 V</b><br>Set with a meter first. Feeds HC-SR04 and the amplifier.'],['OUT-',1.95,.78,C.gnd,'<b>OUT−</b><br>Common ground.']];
+  P.forEach(([key,px,pz,col,tp])=>pin(m,{key,pos:new V3(px,.08,pz),color:col,text:key.replace('-','−'),tip:tp,ls:.32,len:.35,lp:[px,1.55,pz]}));
+  return m;
+},
+amp(){
+  const m=newM([.25,1,.95]);
+  const a=new THREE.Group();a.position.x=-2.4;m.g.add(a);
+  a.add(rbox(2.4,.14,2.1,MAT.grn,[0,0,0],.06));a.add(rbox(.62,.12,.5,MAT.black,[0,.12,0]));
+  for(const [cx,cz] of[[-.4,-.6],[.45,.6]])a.add(cyl(.18,.35,STD('#2a2c33'),[cx,.25,cz],.18,16));
+  const IN=[['5V','5V',C.pwr,'<b>5V</b><br>From the LM2596 accessory rail.'],['GND','GND',C.gnd,'<b>GND</b><br>Common ground.'],['INL','L',C.alt,'<b>IN L</b><br>Laptop headphone left channel.'],['G','G',C.gnd,'<b>G · audio ground</b><br>Headphone sleeve.'],['INR','R',C.avoid,'<b>IN R</b><br>Unused — mono output.']];
+  IN.forEach(([key,t,col,tp],i)=>{const pz=-.9+i*.45;pin(m,{key,pos:new V3(-3.5,.07,pz),color:col,text:t,tip:tp,ls:.28,lp:[-4.35,.55,pz]})});
+  const OUT=[['L+','L+',C.servo,'<b>L+ → speaker +</b>'],['L-','L−',C.servo,'<b>L− → speaker −</b><br>Never to ground.'],['R-','R−',C.avoid,'<b>R−</b><br>Left open.'],['R+','R+',C.avoid,'<b>R+</b><br>Left open.']];
+  OUT.forEach(([key,t,col,tp],i)=>{const pz=-.75+i*.5;pin(m,{key,pos:new V3(-1.3,.07,pz),color:col,text:t,tip:tp,ls:.28,len:.3,lp:[-1.3,1.25+(i%2)*.4,pz]})});
+  const spk=new THREE.Group();spk.position.set(2.4,0,0);m.g.add(spk);
+  spk.add(cyl(.95,.55,STD('#3b3d44',{m:.7,r:.35}),[0,.28,0]));
+  spk.add(cyl(1.95,.22,STD('#55585f',{m:.6,r:.4}),[0,.65,0]));
+  const cone=new THREE.Group();cone.position.y=.72;spk.add(cone);
+  const pts=[];for(let i=0;i<=12;i++){const u=i/12;pts.push(new THREE.Vector2(.35+u*1.35,u*u*.45))}
+  cone.add(mesh(new THREE.LatheGeometry(pts,64),STD('#18191d',{r:.9,x:{side:THREE.DoubleSide}})));
+  cone.add(mesh(new THREE.SphereGeometry(.42,32,16,0,Math.PI*2,0,Math.PI/2).scale(1,.45,1),STD('#22232a',{r:.6}),[0,.02,0]));
+  spk.add(mesh(new THREE.TorusGeometry(1.78,.1,12,64).rotateX(Math.PI/2),STD('#111216',{r:.95}),[0,1.17,0]));
+  const sl=label('4 Ω · 3 W speaker','#64d2ff',.38);sl.position.set(2.4,2.2,0);m.g.add(sl);
+  for(const [pz,c] of[[-.75,'#e0302a'],[-.25,'#111']]){const cv=new THREE.CatmullRomCurve3([new V3(-1.3,.4,pz),new V3(-.2,.9,pz*.6),new V3(.9,.55,pz*.3),new V3(1.5,.3,pz*.2)]);m.g.add(mesh(new THREE.TubeGeometry(cv,30,.06,8),STD(c,{r:.5})))}
+  m.update=t=>{cone.position.y=.72+(Math.sin(t*38)*.5+Math.sin(t*23))*.018*(Math.sin(t*1.3)>-.2?1:0)};
+  return m;
+}
+};
+
+/* ---------- interactions on slides ---------- */
+{ const pw=$('#pw'),o=$('#pwo'),w=$('#wave');
+  const draw=()=>{const v=+pw.value;View.st.pulse=v;o.textContent=`${v.toLocaleString('en-US')} µs${v===1500?' · centre':v<1500?' · one side':' · other side'}`;
+    w.innerHTML=[0,1,2].map(k=>`<span style="left:${4+k*32}%;width:${v/20000*32*3}%"></span>`).join('')};
+  pw.addEventListener('input',draw); draw(); }
+{ const d=$('#dist'),o=$('#disto'),e=$('#echo');
+  const draw=()=>{const cm=+d.value;o.textContent=cm+' cm';e.textContent=Math.round(2*cm/34300*1e6).toLocaleString('en-US')+' µs echo pulse'};
+  d.addEventListener('input',draw); draw(); }
+{ const CMDS=[['A','Cycle the eye animations',{y:0,p:0}],['I','Face: idle',{}],['L','Face: listening',{y:.28,p:.14}],['T','Face: thinking',{y:-.5,p:-.32}],['S','Face: speaking',{talk:1}],['D','Toggle the distance overlay',{y:0,p:.3}],['@0c','Servo 0 (head pan) to centre · 1,500 µs',{y:0,p:0}],['@0l','Servo 0 trim · 1,450 µs',{y:-.25}],['@0r','Servo 0 trim · 1,550 µs',{y:.25}],['!','Release all PWM outputs',{p:.4}]];
+  const log=$('#log'), keys=$('#keys');
+  if(keys){keys.innerHTML=CMDS.map((c,i)=>`<button data-c="${i}" aria-label="Send ${c[0]}">${c[0]}</button>`).join('');
+  keys.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const [k,t,mood]=CMDS[+b.dataset.c];
+    const p=document.createElement('p');p.innerHTML=`<span>&gt;</span> <em></em> &nbsp;→ `;p.querySelector('em').textContent=k;p.append(t);log.append(p);log.scrollTop=log.scrollHeight;
+    Robot.setMood(mood); if(k==='S')Robot.say('Hello, Doctor!',2.2); if(k==='A')Robot.hello();});}
+}
+
+/* ================= GUIDED TOUR ================= */
+const Tour=(()=>{
+  const STEPS=[{"m": "robot", "c": "#0a84ff,#5ef2c4", "t": "Inside the robot", "s": "Full assembly", "hl": null, "en": "Welcome inside our embedded AI mobile robot. I will show you every part of me, one by one, and how each one connects to the ESP32.", "ar": "أهلًا بكم داخل روبوتنا الذكي. سأعرض لكم كل جزء من أجزائي، واحدًا تلو الآخر، وكيف يتصل بالـ ESP32."}, {"m": "esp32", "c": "#5ef2c4,#0a84ff", "t": "ESP32 DevKit", "s": "Brain · 38 pins", "hl": ["GPIO16", "GPIO17", "GPIO32", "GPIO33", "GPIO18", "GPIO23", "GPIO27", "GPIO26", "GPIO25", "GPIO4", "GPIO19", "GPIO35", "GPIO14", "GPIO34"], "en": "This is the ESP32 WROOM DevKit, my brain. It reads the sensors, draws my face and drives four servos, using fourteen carefully chosen GPIO pins.", "ar": "هذا هو الـ ESP32 DevKit، عقل الروبوت. يقرأ الحساسات، ويرسم الوجه، ويحرك أربعة محركات سيرفو، باستخدام أربعة عشر طرفًا تم اختيارها بعناية."}, {"m": "oled", "c": "#0a84ff,#64d2ff", "t": "OLED face", "s": "Face · SPI", "hl": ["D0", "D1", "CS", "DC", "RES"], "en": "The SSD1309 OLED is my face. It is a 128 by 64 screen, connected over SPI on GPIO 18, 23, 27, 26 and 25.", "ar": "شاشة الـ OLED هي وجهي. دقتها مئة وثمانية وعشرون في أربعة وستين، وتتصل بنظام الـ SPI على الأطراف ثمانية عشر، وثلاثة وعشرين، وسبعة وعشرين، وستة وعشرين، وخمسة وعشرين."}, {"m": "mic", "c": "#bf5af2,#0a84ff", "t": "INMP441 mic", "s": "Ear · I²S", "hl": ["SCK", "WS", "SD"], "en": "This is my ear, the INMP441 microphone. It sends digital audio over I2S. The clocks come from GPIO 4 and 19, and the data enters on GPIO 35, an input only pin.", "ar": "هذه أذني، الميكروفون الرقمي INMP441. يرسل الصوت بنظام I2S. إشارات الساعة تأتي من الطرفين أربعة وتسعة عشر، والبيانات تدخل على الطرف خمسة وثلاثين، وهو طرف إدخال فقط."}, {"m": "us", "c": "#5ef2c4,#0a84ff", "t": "HC-SR04", "s": "Front · Distance", "hl": ["TRIG", "ECHO"], "en": "The HC-SR04 measures distance with sound. GPIO 14 sends the trigger, and the echo returns on GPIO 34, through a voltage divider that turns five volts into a safe three volts.", "ar": "حساس الـ HC-SR04 يقيس المسافة بالموجات الصوتية. الطرف أربعة عشر يرسل نبضة البدء، والصدى يعود على الطرف أربعة وثلاثين، عبر مقسم جهد يحول خمسة فولت إلى ثلاثة فولت آمنة."}, {"m": "servos", "c": "#ff9f43,#bf5af2", "t": "MG90S servos", "s": "Head and arms · PWM", "hl": ["GPIO16", "GPIO17", "GPIO32", "GPIO33"], "en": "Four MG90S servos move my head and my arms. Each one gets a fifty hertz PWM signal, from GPIO 16, 17, 32 and 33.", "ar": "أربعة محركات MG90S تحرك رأسي وذراعيّ. كل محرك يستقبل إشارة PWM بتردد خمسين هرتز، من الأطراف ستة عشر، وسبعة عشر، واثنين وثلاثين، وثلاثة وثلاثين."}, {"m": "cam", "c": "#ffd60a,#0a84ff", "t": "ESP32-CAM", "s": "Eye · Wi-Fi", "hl": ["CAM"], "en": "The ESP32 CAM is a second board, with its own processor, Wi-Fi, and an OV2640 camera. It does not use any of the main board's pins.", "ar": "الـ ESP32-CAM لوحة ثانية مستقلة، لها معالج خاص وواي فاي وكاميرا OV2640. ولا تستخدم أي طرف من أطراف اللوحة الرئيسية."}, {"m": "ftdi", "c": "#ff453a,#ffd60a", "t": "FTDI adapter", "s": "Programmer · UART", "hl": ["TX", "RX"], "en": "The FTDI adapter programs the camera board over UART. Its TX goes to U0R, its RX goes to U0T, and GPIO zero is pulled to ground to enter flash mode.", "ar": "محول الـ FTDI يبرمج لوحة الكاميرا عبر الـ UART. طرف الإرسال يتصل بطرف الاستقبال، وطرف الاستقبال يتصل بطرف الإرسال، ونوصل الطرف صفر بالأرضي للدخول في وضع البرمجة."}, {"m": "battery", "c": "#30d158,#ff453a", "t": "3S battery", "s": "Power source · 11.1 V", "hl": ["+", "-"], "en": "Power starts here, with a three cell lithium pack. Three point seven volts, times three, gives eleven point one volts, and twelve point six when fully charged.", "ar": "الطاقة تبدأ من هنا: بطارية ليثيوم من ثلاث خلايا. ثلاثة فاصل سبعة فولت في ثلاثة تعطي أحد عشر فاصل واحد فولت، واثني عشر فاصل ستة عند الشحن الكامل."}, {"m": "buck", "c": "#ff453a,#ff9f43", "t": "LM2596 buck", "s": "Power · 5 V rail", "hl": ["OUT+", "OUT-"], "en": "The LM2596 buck converter steps the battery down to a steady five volts, for the servos, the distance sensor and the amplifier.", "ar": "محول الـ LM2596 يخفض جهد البطارية إلى خمسة فولت ثابتة، للمحركات، وحساس المسافة، والمكبر."}, {"m": "amp", "c": "#64d2ff,#5ef2c4", "t": "PAM8403 + speaker", "s": "Voice · Audio out", "hl": ["L+", "L-"], "en": "And finally, my voice. The laptop's audio goes into the PAM8403 amplifier, which drives a four ohm, three watt speaker. No ESP32 pin is needed.", "ar": "وأخيرًا، صوتي. صوت اللابتوب يدخل إلى المكبر PAM8403، الذي يشغل سماعة أربعة أوم، ثلاثة وات. ولا نحتاج أي طرف من الـ ESP32."}, {"m": "robot", "c": "#5ef2c4,#ff9f43", "t": "All together", "s": "Full assembly", "hl": null, "en": "And that is all of me. Sensors, brain, face and voice, all working together. Now, let's look at each part in detail!", "ar": "وهذا أنا بالكامل. الحساسات، والعقل، والوجه، والصوت، يعملون معًا. هيا نشاهد كل جزء بالتفصيل!"}];
+  const N=STEPS.length, sl=$('#tour'), list=$('#tlist'), bar=$('#tbar');
+  const pad=n=>String(n).padStart(2,'0');
+  list.innerHTML=STEPS.map((s,i)=>`<button data-k="${i}"><i>${pad(i+1)}</i>${s.t}</button>`).join('');
+  let ti=0, playing=false, lang='en', token=0, timer=0;
+  const synth=window.speechSynthesis||null;
+  function voice(l){
+    if(!synth)return null; const vs=synth.getVoices().filter(v=>v.lang&&v.lang.toLowerCase().startsWith(l));
+    for(const r of[/natural/i,/online/i,/google/i,/aria|jenny|guy|zira|david|samantha|daniel|hoda|naayf|salma|shakir|maged/i]){const v=vs.find(v=>r.test(v.name));if(v)return v}
+    return vs[0]||null;
+  }
+  if(synth&&synth.addEventListener)synth.addEventListener('voiceschanged',note);
+  function note(){if(lang==='en'){$('#tvoice').textContent='Voice: Kokoro neural voice · recorded clips, works offline.';return}const v=voice(lang);$('#tvoice').textContent=!synth?'Voice is not available in this browser — the tour still plays.':v?`Voice: ${v.name}`:(lang==='ar'?'No Arabic voice on this device — the text is shown, the tour still plays.':'Using the default voice.')}
+  const DUR=[9.67, 11.98, 14.28, 15.72, 15.19, 11.98, 10.75, 13.25, 9.98, 9.41, 12.43, 7.51];
+  const au=new Audio(); au.preload='auto'; window.__tourAudio=au; let actx=null,an=null,buf=null;
+  function ctx(){ if(actx||!window.AudioContext)return; try{actx=new AudioContext();const src=actx.createMediaElementSource(au);an=actx.createAnalyser();an.fftSize=512;buf=new Uint8Array(an.fftSize);src.connect(an);an.connect(actx.destination)}catch(e){actx=null;an=null} }
+  function level(){ if(!an||au.paused)return -1; an.getByteTimeDomainData(buf); let q=0; for(const v of buf){const x=(v-128)/128;q+=x*x} return Math.sqrt(q/buf.length); }
+  Robot.setLevel(level);
+  function speak(text,done){
+    const words=text.split(/\s+/).length; let est=Math.max(4.5,words*(lang==='ar'?.5:.42));
+    if(lang==='en'&&DUR[ti]){est=DUR[ti];
+      clearTimeout(timer); let fin=false; const t0=performance.now(); const end=()=>{if(fin)return;fin=true;clearTimeout(timer);const left=est*750-(performance.now()-t0);if(left>0)timer=setTimeout(done,left);else done()};
+      timer=setTimeout(end,(est+4)*1000);
+      try{synth&&synth.cancel()}catch(e){}
+      au.onended=end; au.src=`audio/tour-${pad(ti+1)}.mp3`;
+      try{actx&&actx.state==='suspended'&&actx.resume()}catch(e){}
+      const pr=au.play(); if(pr&&pr.catch)pr.catch(()=>{});
+      return est;
+    }
+    clearTimeout(timer); let fin=false; const t0=performance.now(); const end=()=>{if(fin)return;fin=true;clearTimeout(timer);const left=est*750-(performance.now()-t0);if(left>0)timer=setTimeout(done,left);else done()};
+    timer=setTimeout(end,(est*1.7+3)*1000);
+    const v=voice(lang);
+    if(!synth||(!v&&lang==='ar')){timer=setTimeout(end,est*1000);return est}
+    try{synth.cancel()}catch(e){}
+    const parts=text.split(/(?<=[.!?؟،])\s+/).filter(Boolean);
+    parts.forEach((p,i)=>{const u=new SpeechSynthesisUtterance(p);if(v){u.voice=v;u.lang=v.lang}else u.lang=lang==='ar'?'ar-EG':'en-US';u.rate=lang==='ar'?.95:.98;u.pitch=1.08;u.volume=1;if(i===parts.length-1){u.onend=end;u.onerror=end}synth.speak(u)});
+    return est;
+  }
+  function progress(sec){bar.style.transition='none';bar.style.width='0';void bar.offsetWidth;if(sec){bar.style.transition=`width ${sec}s linear`;bar.style.width='100%'}}
+  function apply(){
+    const st=STEPS[ti], [c1]=st.c.split(',');
+    sl.style.setProperty('--tc',c1); sl.dataset.model=st.m; setBg(st.c);
+    View.setModel(st.m); View.lock(st.hl);
+    list.querySelectorAll('button').forEach((b,k)=>b.setAttribute('aria-current',k===ti));
+    $('#tstep').textContent=`${pad(ti+1)} / ${pad(N)}`; $('#tn2').textContent=`${pad(ti+1)} / ${pad(N)}`;
+    $('#ttitle').textContent=st.t; $('#tt2').textContent=st.t; $('#tsub').textContent=st.s;
+    const tx=$('#ttext'); tx.textContent=lang==='ar'?st.ar:st.en; tx.dir=lang==='ar'?'rtl':'ltr';
+    if(!reduce)for(const e of[$('#ttitle'),$('#tsub'),tx])e.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:450,easing:'cubic-bezier(.22,1,.36,1)'});
+  }
+  function show(i){
+    ti=(i+N)%N; apply(); const my=++token; clearTimeout(timer);
+    try{au.pause()}catch(e){}
+    if(!playing){progress(0);return}
+    try{synth&&synth.cancel()}catch(e){}
+    Robot.talk(true);
+    const sec=speak(lang==='ar'?STEPS[ti].ar:STEPS[ti].en,()=>{
+      if(my!==token||!playing)return; Robot.talk(false);
+      timer=setTimeout(()=>{if(my!==token||!playing)return; if(ti<N-1)show(ti+1); else finish()},900);
+    });
+    progress(sec);
+  }
+  function ui(){$('#tplayt').textContent=playing?'Pause':(ti===N-1&&!playing&&done?'Replay tour':'Play tour');$('#tplayic').innerHTML=playing?'<path d="M7 5h3v14H7zM14 5h3v14h-3z" fill="currentColor"/>':'<path d="M7 5l12 7-12 7z" fill="currentColor"/>'}
+  let done=false;
+  function play(){ctx();try{actx&&actx.resume()}catch(e){}done=false;playing=true;ui();note();show(ti)}
+  function pause(){playing=false;token++;clearTimeout(timer);try{au.pause()}catch(e){}try{synth&&synth.cancel()}catch(e){};Robot.talk(false);progress(0);ui()}
+  function finish(){playing=false;done=true;Robot.talk(false);progress(0);Robot.hello();ui();ti=N-1}
+  $('#tplay').onclick=()=>{if(playing)pause();else{if(done)ti=0;play()}};
+  $('#trestart').onclick=()=>{ti=0;done=false;if(!playing)play();else show(0)};
+  for(const [id,d] of[['#tprev',-1],['#tnext',1],['#tprev2',-1],['#tnext2',1]])$(id).onclick=()=>show(ti+d);
+  list.onclick=e=>{const b=e.target.closest('button');if(b)show(+b.dataset.k)};
+  $('#tlang').onclick=e=>{const b=e.target.closest('button');if(!b)return;lang=b.dataset.l;$$('#tlang button').forEach(x=>x.setAttribute('aria-pressed',x===b));note();if(playing)show(ti);else apply()};
+  note();
+  return {enter:apply,play,pause,get playing(){return playing}};
+})();
+$('#startTour').onclick=()=>{go(byId('tour'));Tour.play()};
+
+/* ---------- voice pipeline highlight ---------- */
+{ const steps=$$('#vflow .vstep'), tr=$('#vtrack'); let k=0, hold=0;
+  const set=i=>{k=i;steps.forEach((s,j)=>s.classList.toggle('act',j===i));tr.style.transform=`translateX(${i*100}%)`};
+  set(0);
+  $('#vflow').addEventListener('click',e=>{const b=e.target.closest('.vstep');if(b){set(steps.indexOf(b));hold=6}});
+  setInterval(()=>{if(reduce||slides[cur]?.id!=='voice')return; if(hold>0){hold--;return} set((k+1)%steps.length)},1800);
+}
+/* ================= LOOP ================= */
+const clock=new THREE.Clock();
+let slow=0,low=false,acc=0,last=performance.now(),T=0;
+function loop(now){requestAnimationFrame(loop);if(document.hidden){last=now;return}
+  const raw=(now-last)/1000;last=now;acc+=raw;
+  if(low&&acc<1/31)return;
+  const dt=Math.min(acc,.05);acc=0;T+=dt;
+  if(!low&&T>3){slow=raw>.02?slow+1:Math.max(0,slow-2);if(slow>30){low=true;document.querySelectorAll('canvas').forEach(c=>c.__r&&c.__r.setPixelRatio(1))}}
+  Robot.frame(dt,T);View.frame(dt,T)}
+const start=byId(location.hash.slice(1)); go(start>=0?start:0); requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
