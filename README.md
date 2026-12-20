@@ -67,7 +67,6 @@ embedded-ai-mobile-robot/
 │
 ├── index.html
 ├── README.md
-├── README.txt
 ├── robot-model.txt
 │
 ├── audio/
